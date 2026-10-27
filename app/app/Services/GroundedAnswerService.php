@@ -16,12 +16,11 @@ class GroundedAnswerService
     {
         $terms = collect(preg_split('/[^\pL\pN]+/u', Str::lower($question)))
             ->filter(fn ($term) => mb_strlen($term) >= 3)
-            ->reject(fn ($term) => in_array($term, ['yang', 'dan', 'dengan', 'untuk', 'dari', 'apa', 'bagaimana', 'kenapa'], true))
+            ->reject(fn ($term) => in_array($term, ['yang', 'dan', 'dengan', 'untuk', 'dari', 'apa', 'bagaimana', 'kenapa', 'itu', 'ini', 'saya', 'bisa', 'tolong'], true))
             ->unique()->values();
 
         $query = Material::query()
             ->where('school_id', $user->school_id)
-            ->where('subject_id', $subjectId)
             ->whereNotNull('published_at');
 
         if ($user->hasRole('student')) {
@@ -30,12 +29,18 @@ class GroundedAnswerService
             $query->where('teacher_id', $user->id);
         }
 
-        $best = $query->get()->map(function (Material $material) use ($terms) {
-            $haystack = Str::lower($material->title.' '.$material->chapter.' '.$material->content);
-            $score = $terms->sum(fn ($term) => substr_count($haystack, $term));
+        $ranked = $query->get()->map(function (Material $material) use ($terms) {
+            $title = Str::lower($material->title);
+            $chapter = Str::lower((string) $material->chapter);
+            $content = Str::lower($material->content);
+            $score = $terms->sum(fn ($term) => (substr_count($title, $term) * 4)
+                + (substr_count($chapter, $term) * 2)
+                + substr_count($content, $term));
 
             return [$material, $score];
-        })->sortByDesc(fn ($item) => $item[1])->first();
+        })->sortByDesc(fn ($item) => $item[1])->values();
+        $bestInSelectedSubject = $ranked->first(fn ($item) => $item[0]->subject_id === $subjectId && $item[1] > 0);
+        $best = $bestInSelectedSubject ?? $ranked->first();
 
         if (! $best || $best[1] === 0) {
             return [

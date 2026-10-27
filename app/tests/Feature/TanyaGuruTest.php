@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AssessmentType;
 use App\Models\Assignment;
 use App\Models\Classroom;
+use App\Models\Material;
 use App\Models\MlModelSnapshot;
 use App\Models\Subject;
 use App\Models\User;
@@ -133,6 +134,31 @@ class TanyaGuruTest extends TestCase
             ->assertSessionHas('success');
         $this->assertDatabaseHas('ai_messages', ['user_id' => $student->id, 'subject_id' => $subject->id]);
         $this->assertDatabaseMissing('ai_messages', ['user_id' => $student->id, 'material_id' => null]);
+    }
+
+    public function test_ai_uses_matching_subject_when_selected_subject_is_wrong(): void
+    {
+        config([
+            'services.gemini.key' => null,
+            'services.gemini.relay_url' => null,
+            'services.gemini.relay_token' => null,
+        ]);
+        $student = User::where('username', 'rizki')->firstOrFail();
+        $selectedSubject = Subject::where('code', 'BIN')->firstOrFail();
+        $matchedSubject = Subject::where('code', 'MTK')->firstOrFail();
+        $material = Material::where('subject_id', $matchedSubject->id)->firstOrFail();
+
+        $this->actingAs($student)->post(route('ai.ask'), [
+            'subject_id' => $selectedSubject->id,
+            'question' => 'Persamaan linear itu apa?',
+        ])->assertSessionHas('success');
+
+        $this->assertDatabaseHas('ai_messages', [
+            'user_id' => $student->id,
+            'subject_id' => $matchedSubject->id,
+            'material_id' => $material->id,
+            'question' => 'Persamaan linear itu apa?',
+        ]);
     }
 
     public function test_grounded_answer_uses_gemini_when_configured(): void
