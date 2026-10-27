@@ -9,6 +9,8 @@ use App\Models\MlModelSnapshot;
 use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class TanyaGuruTest extends TestCase
@@ -85,6 +87,16 @@ class TanyaGuruTest extends TestCase
             ->assertSee('Saran belajar');
     }
 
+    public function test_student_can_open_published_materials(): void
+    {
+        $student = User::where('username', 'rizki')->firstOrFail();
+
+        $this->actingAs($student)->get(route('student.materials'))
+            ->assertOk()
+            ->assertSee('Persamaan Linear Satu Variabel')
+            ->assertSee('Sistem Pencernaan Manusia');
+    }
+
     public function test_teacher_can_store_valid_grades_but_not_out_of_range_scores(): void
     {
         $teacher = User::where('username', 'guru.matematika')->firstOrFail();
@@ -121,5 +133,35 @@ class TanyaGuruTest extends TestCase
             ->assertSessionHas('success');
         $this->assertDatabaseHas('ai_messages', ['user_id' => $student->id, 'subject_id' => $subject->id]);
         $this->assertDatabaseMissing('ai_messages', ['user_id' => $student->id, 'material_id' => null]);
+    }
+
+    public function test_grounded_answer_uses_gemini_when_configured(): void
+    {
+        config([
+            'services.gemini.key' => 'test-gemini-key',
+            'services.gemini.model' => 'gemini-3.5-flash-lite',
+        ]);
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [['text' => 'Kurangi kedua ruas dengan 5, lalu bagi dengan 3 sehingga x = 5.']]],
+                ]],
+            ]),
+        ]);
+        $student = User::where('username', 'rizki')->firstOrFail();
+        $subject = Subject::where('code', 'MTK')->firstOrFail();
+
+        $this->actingAs($student)->post(route('ai.ask'), [
+            'subject_id' => $subject->id,
+            'question' => 'Bagaimana menyelesaikan persamaan 3x + 5 = 20?',
+        ])->assertSessionHas('success');
+
+        $this->assertDatabaseHas('ai_messages', [
+            'user_id' => $student->id,
+            'answer' => 'Kurangi kedua ruas dengan 5, lalu bagi dengan 3 sehingga x = 5.',
+        ]);
+        Http::assertSent(fn (HttpRequest $request) => str_contains($request->url(), 'gemini-3.5-flash-lite:generateContent')
+            && $request->hasHeader('x-goog-api-key', 'test-gemini-key')
+            && str_contains((string) data_get($request->data(), 'contents.0.parts.0.text'), 'Modul Matematika Kelas VIII'));
     }
 }

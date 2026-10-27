@@ -4,10 +4,14 @@ namespace App\Services;
 
 use App\Models\Material;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Throwable;
 
 class GroundedAnswerService
 {
+    public function __construct(private readonly GeminiClient $gemini) {}
+
     public function answer(User $user, int $subjectId, string $question): array
     {
         $terms = collect(preg_split('/[^\pL\pN]+/u', Str::lower($question)))
@@ -47,6 +51,23 @@ class GroundedAnswerService
             $lower = Str::lower($paragraph);
             return $terms->sum(fn ($term) => substr_count($lower, $term));
         })->take(3)->values()->implode(' ');
+
+        $context = Str::limit(trim($material->content), 12000, '');
+        if ($this->gemini->isConfigured()) {
+            try {
+                $answer = $this->gemini->answer(
+                    $question,
+                    $context,
+                    $material->source_label ?: $material->title,
+                );
+
+                return ['answer' => $answer, 'material' => $material];
+            } catch (Throwable $exception) {
+                Log::warning('Gemini request failed; using the grounded fallback.', [
+                    'exception_class' => $exception::class,
+                ]);
+            }
+        }
 
         return [
             'answer' => $selected ?: Str::limit($material->content, 900),
