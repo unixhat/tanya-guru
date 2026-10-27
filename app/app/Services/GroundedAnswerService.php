@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Material;
+use App\Models\User;
+use Illuminate\Support\Str;
+
+class GroundedAnswerService
+{
+    public function answer(User $user, int $subjectId, string $question): array
+    {
+        $terms = collect(preg_split('/[^\pL\pN]+/u', Str::lower($question)))
+            ->filter(fn ($term) => mb_strlen($term) >= 3)
+            ->reject(fn ($term) => in_array($term, ['yang', 'dan', 'dengan', 'untuk', 'dari', 'apa', 'bagaimana', 'kenapa'], true))
+            ->unique()->values();
+
+        $query = Material::query()
+            ->where('school_id', $user->school_id)
+            ->where('subject_id', $subjectId)
+            ->whereNotNull('published_at');
+
+        if ($user->is('student')) {
+            $query->where('classroom_id', $user->classroom_id);
+        } elseif ($user->is('teacher')) {
+            $query->where('teacher_id', $user->id);
+        }
+
+        $best = $query->get()->map(function (Material $material) use ($terms) {
+            $haystack = Str::lower($material->title.' '.$material->chapter.' '.$material->content);
+            $score = $terms->sum(fn ($term) => substr_count($haystack, $term));
+            return [$material, $score];
+        })->sortByDesc(fn ($item) => $item[1])->first();
+
+        if (! $best || $best[1] === 0) {
+            return [
+                'answer' => 'Jawabannya belum ditemukan di materi sekolah yang tersedia. Coba gunakan kata kunci sesuai judul bab atau tanyakan kepada guru.',
+                'material' => null,
+            ];
+        }
+
+        [$material] = $best;
+        $paragraphs = collect(preg_split('/\R{2,}|(?<=[.!?])\s+(?=[A-Z0-9])/u', strip_tags($material->content)))
+            ->map(fn ($paragraph) => trim($paragraph))
+            ->filter();
+        $selected = $paragraphs->sortByDesc(function ($paragraph) use ($terms) {
+            $lower = Str::lower($paragraph);
+            return $terms->sum(fn ($term) => substr_count($lower, $term));
+        })->take(3)->values()->implode(' ');
+
+        return [
+            'answer' => $selected ?: Str::limit($material->content, 900),
+            'material' => $material,
+        ];
+    }
+}

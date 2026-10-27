@@ -1,0 +1,11 @@
+# tanya.guru MySQL settings (10 Oct 2026). Choices: buffer pool 128M (a small app's data fits),
+# performance_schema off (~100+ MB saved), 30 connections (one FrankenPHP container),
+# native AIO off because gVisor does not offer Linux AIO to the container.
+[mysqld]
+performance_schema = OFF
+innodb_buffer_pool_size = 128M
+innodb_log_buffer_size = 8M
+innodb_use_native_aio = 0
+max_connections = 30
+skip_name_resolve = ON
+mysqlx = OFF
