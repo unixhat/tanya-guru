@@ -41,6 +41,7 @@ class GroundedAnswerService
             return [
                 'answer' => 'Jawabannya belum ditemukan di materi sekolah yang tersedia. Coba gunakan kata kunci sesuai judul bab atau tanyakan kepada guru.',
                 'material' => null,
+                'provider' => 'none',
             ];
         }
 
@@ -63,7 +64,7 @@ class GroundedAnswerService
                     $material->source_label ?: $material->title,
                 );
 
-                return ['answer' => $answer, 'material' => $material];
+                return ['answer' => $answer, 'material' => $material, 'provider' => 'gemini'];
             } catch (Throwable $exception) {
                 Log::warning('Gemini request failed; using the grounded fallback.', [
                     'exception_class' => $exception::class,
@@ -74,6 +75,7 @@ class GroundedAnswerService
         return [
             'answer' => $selected ?: Str::limit($material->content, 900),
             'material' => $material,
+            'provider' => 'grounded-fallback',
         ];
     }
 }

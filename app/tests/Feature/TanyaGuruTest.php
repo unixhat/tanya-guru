@@ -154,7 +154,7 @@ class TanyaGuruTest extends TestCase
         $this->actingAs($student)->post(route('ai.ask'), [
             'subject_id' => $subject->id,
             'question' => 'Bagaimana menyelesaikan persamaan 3x + 5 = 20?',
-        ])->assertSessionHas('success');
+        ])->assertSessionHas('success', 'Jawaban dibuat oleh Gemini dari materi sekolah.');
 
         $this->assertDatabaseHas('ai_messages', [
             'user_id' => $student->id,

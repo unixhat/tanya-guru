@@ -33,6 +33,10 @@ class AiController extends Controller
             'school_id' => $user->school_id, 'user_id' => $user->id, 'subject_id' => $data['subject_id'],
             'material_id' => $result['material']?->id, 'question' => $data['question'], 'answer' => $result['answer'],
         ]);
-        return back()->with('success', 'Jawaban ditemukan dari materi sekolah.');
+        $message = $result['provider'] === 'gemini'
+            ? 'Jawaban dibuat oleh Gemini dari materi sekolah.'
+            : 'Jawaban ditemukan dari materi sekolah.';
+
+        return back()->with('success', $message);
     }
 }
