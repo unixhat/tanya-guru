@@ -38,6 +38,8 @@ return [
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        'relay_url' => env('GEMINI_RELAY_URL'),
+        'relay_token' => env('GEMINI_RELAY_TOKEN'),
     ],
 
 ];

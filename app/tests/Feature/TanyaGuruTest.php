@@ -140,6 +140,8 @@ class TanyaGuruTest extends TestCase
         config([
             'services.gemini.key' => 'test-gemini-key',
             'services.gemini.model' => 'gemini-3.5-flash-lite',
+            'services.gemini.relay_url' => null,
+            'services.gemini.relay_token' => null,
         ]);
         Http::fake([
             'generativelanguage.googleapis.com/*' => Http::response([
@@ -163,5 +165,37 @@ class TanyaGuruTest extends TestCase
         Http::assertSent(fn (HttpRequest $request) => str_contains($request->url(), 'gemini-3.5-flash-lite:generateContent')
             && $request->hasHeader('x-goog-api-key', 'test-gemini-key')
             && str_contains((string) data_get($request->data(), 'contents.0.parts.0.text'), 'Modul Matematika Kelas VIII'));
+    }
+
+    public function test_grounded_answer_prefers_authenticated_relay(): void
+    {
+        config([
+            'services.gemini.key' => null,
+            'services.gemini.model' => 'gemini-3.5-flash-lite',
+            'services.gemini.relay_url' => 'https://relay.example.test/generate',
+            'services.gemini.relay_token' => 'test-relay-token',
+        ]);
+        Http::fake([
+            'relay.example.test/*' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [['text' => 'Jawaban aman dari relay Gemini.']]],
+                ]],
+            ]),
+        ]);
+        $student = User::where('username', 'rizki')->firstOrFail();
+        $subject = Subject::where('code', 'MTK')->firstOrFail();
+
+        $this->actingAs($student)->post(route('ai.ask'), [
+            'subject_id' => $subject->id,
+            'question' => 'Bagaimana menyelesaikan persamaan linear?',
+        ])->assertSessionHas('success', 'Jawaban dibuat oleh Gemini dari materi sekolah.');
+
+        $this->assertDatabaseHas('ai_messages', [
+            'user_id' => $student->id,
+            'answer' => 'Jawaban aman dari relay Gemini.',
+        ]);
+        Http::assertSent(fn (HttpRequest $request) => $request->url() === 'https://relay.example.test/generate'
+            && $request->hasHeader('Authorization', 'Bearer test-relay-token')
+            && ! $request->hasHeader('x-goog-api-key'));
     }
 }

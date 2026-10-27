@@ -11,34 +11,41 @@ class GeminiClient
 
     public function isConfigured(): bool
     {
-        return filled(config('services.gemini.key'));
+        return $this->usesRelay() || filled(config('services.gemini.key'));
     }
 
     public function answer(string $question, string $context, string $source): string
     {
         $model = (string) config('services.gemini.model', 'gemini-3.5-flash-lite');
-        $response = $this->http
-            ->withHeaders(['x-goog-api-key' => config('services.gemini.key')])
+        $payload = [
+            'systemInstruction' => [
+                'parts' => [[
+                    'text' => 'Kamu adalah tutor sekolah berbahasa Indonesia. Jawab hanya berdasarkan materi yang diberikan. Jangan menambah fakta dari luar materi. Jika materi tidak cukup, katakan dengan jujur. Gunakan bahasa sederhana, ringkas, tanpa Markdown, dan jangan mengarang kutipan.',
+                ]],
+            ],
+            'contents' => [[
+                'role' => 'user',
+                'parts' => [[
+                    'text' => "Sumber: {$source}\n\nMateri:\n{$context}\n\nPertanyaan siswa:\n{$question}",
+                ]],
+            ]],
+            'generationConfig' => [
+                'temperature' => 0.2,
+                'maxOutputTokens' => 600,
+            ],
+        ];
+        $request = $this->http
             ->acceptJson()
             ->timeout(30)
-            ->retry(2, 300)
-            ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
-                'systemInstruction' => [
-                    'parts' => [[
-                        'text' => 'Kamu adalah tutor sekolah berbahasa Indonesia. Jawab hanya berdasarkan materi yang diberikan. Jangan menambah fakta dari luar materi. Jika materi tidak cukup, katakan dengan jujur. Gunakan bahasa sederhana, ringkas, tanpa Markdown, dan jangan mengarang kutipan.',
-                    ]],
-                ],
-                'contents' => [[
-                    'role' => 'user',
-                    'parts' => [[
-                        'text' => "Sumber: {$source}\n\nMateri:\n{$context}\n\nPertanyaan siswa:\n{$question}",
-                    ]],
-                ]],
-                'generationConfig' => [
-                    'temperature' => 0.2,
-                    'maxOutputTokens' => 600,
-                ],
-            ]);
+            ->retry(2, 300);
+        if ($this->usesRelay()) {
+            $request->withToken((string) config('services.gemini.relay_token'));
+            $url = (string) config('services.gemini.relay_url');
+        } else {
+            $request->withHeaders(['x-goog-api-key' => config('services.gemini.key')]);
+            $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
+        }
+        $response = $request->post($url, $payload);
 
         $response->throw();
         $answer = trim((string) data_get($response->json(), 'candidates.0.content.parts.0.text'));
@@ -47,5 +54,11 @@ class GeminiClient
         }
 
         return $answer;
+    }
+
+    private function usesRelay(): bool
+    {
+        return filled(config('services.gemini.relay_url'))
+            && filled(config('services.gemini.relay_token'));
     }
 }
