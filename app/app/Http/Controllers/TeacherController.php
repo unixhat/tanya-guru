@@ -39,12 +39,20 @@ class TeacherController extends Controller
                 return $position === false ? 99 : $position;
             })
             ->values();
+        $atRisk = RiskPrediction::with(['student.classroom', 'subject'])
+            ->whereIn('student_id', $studentIds)
+            ->where('status', 'at_risk')
+            ->get()
+            ->unique('student_id')
+            ->take(6)
+            ->values();
+
         return view('teacher.dashboard', [
             'studentCount' => User::whereIn('classroom_id', $classIds)->where('role', 'student')->count(),
-            'riskCount' => RiskPrediction::whereIn('student_id', $studentIds)->where('status', 'at_risk')->count(),
+            'riskCount' => RiskPrediction::whereIn('student_id', $studentIds)->where('status', 'at_risk')->distinct()->count('student_id'),
             'pendingCount' => Submission::whereIn('assignment_id', Assignment::where('teacher_id', $teacher->id)->select('id'))->whereNull('score')->count(),
             'recentAssignments' => Assignment::with(['classroom', 'subject'])->withCount('submissions')->where('teacher_id', $teacher->id)->latest()->take(5)->get(),
-            'atRisk' => RiskPrediction::with(['student.classroom', 'subject'])->whereIn('student_id', $studentIds)->where('status', 'at_risk')->take(6)->get(),
+            'atRisk' => $atRisk,
             'scoreTrend' => $scoreTrend,
             'snapshot' => MlModelSnapshot::latest()->first(),
         ]);
