@@ -33,6 +33,7 @@ class GroundedAnswerService
         $best = $query->get()->map(function (Material $material) use ($terms) {
             $haystack = Str::lower($material->title.' '.$material->chapter.' '.$material->content);
             $score = $terms->sum(fn ($term) => substr_count($haystack, $term));
+
             return [$material, $score];
         })->sortByDesc(fn ($item) => $item[1])->first();
 
@@ -49,6 +50,7 @@ class GroundedAnswerService
             ->filter();
         $selected = $paragraphs->sortByDesc(function ($paragraph) use ($terms) {
             $lower = Str::lower($paragraph);
+
             return $terms->sum(fn ($term) => substr_count($lower, $term));
         })->take(3)->values()->implode(' ');
 
