@@ -15,6 +15,7 @@ class AiController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
+
         return view('ai.index', [
             'subjects' => Subject::where('school_id', $user->school_id)->orderBy('name')->get(),
             'messages' => AiMessage::with(['subject', 'material'])->where('user_id', $user->id)->latest()->take(12)->get()->reverse(),
