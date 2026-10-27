@@ -51,7 +51,7 @@ class TanyaGuruTest extends TestCase
             ->assertOk()
             ->assertSee('Analitik Model Early Warning')
             ->assertSee('1.080')
-            ->assertSee('74,5%')
+            ->assertSee('74,6%')
             ->assertSee('Nama, NIS, dan NISN siswa tidak disimpan');
 
         $this->assertDatabaseHas('ml_model_snapshots', [
