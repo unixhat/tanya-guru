@@ -14,7 +14,7 @@ RUN composer dump-autoload --no-dev --optimize --no-scripts \
 FROM dunglas/frankenphp:1.13.0-php8.4-alpine
 # The stock binary carries a file capability (bind ports < 1024). With all capabilities dropped and
 # no-new-privileges such a binary cannot even start, and :8080 does not need it: strip it.
-RUN install-php-extensions pdo_mysql intl zip bcmath pcntl \
+RUN install-php-extensions pdo_mysql intl zip bcmath pcntl gd \
  && apk add --no-cache --virtual .setcap libcap-utils \
  && setcap -r /usr/local/bin/frankenphp \
  && apk del .setcap \
