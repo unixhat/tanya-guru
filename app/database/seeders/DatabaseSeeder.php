@@ -24,9 +24,9 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $passwords = [
-            'admin' => env('DEMO_ADMIN_PASSWORD'),
-            'teacher' => env('DEMO_TEACHER_PASSWORD'),
-            'student' => env('DEMO_STUDENT_PASSWORD'),
+            'admin' => getenv('DEMO_ADMIN_PASSWORD') ?: null,
+            'teacher' => getenv('DEMO_TEACHER_PASSWORD') ?: null,
+            'student' => getenv('DEMO_STUDENT_PASSWORD') ?: null,
         ];
         if (app()->environment('production') && collect($passwords)->contains(fn ($value) => blank($value))) {
             throw new RuntimeException('Demo account passwords are missing from the production environment.');
