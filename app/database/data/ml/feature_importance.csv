@@ -1,0 +1,17 @@
+,mean_abs_shap,permutation_pr_auc,peringkat_mean_abs_shap,peringkat_permutation_pr_auc
+mapel_pai,0.074,0.1239,1,1
+mapel_bjawa,0.0502,0.0627,2,2
+mapel_inf,0.0362,0.0275,3,4
+mapel_ipa,0.0324,0.0254,4,5
+mapel_bing,0.0322,0.0302,5,3
+mapel_mtk,0.0262,-0.0055,6,15
+mapel_ips,0.0258,0.0232,7,6
+mapel_seni,0.0109,0.0047,8,9
+rombel,0.0103,0.0154,9,7
+mapel_barab,0.0097,0.0073,10,8
+tingkat,0.0072,-0.0022,11,14
+kuartil_bawah_t,0.0044,-0.0058,12,16
+mapel_nu,0.0035,0.002,13,11
+mapel_bind,0.0031,0.003,14,10
+mapel_pkn,0.0027,-0.0006,15,13
+mapel_pjok,0.0019,0.0017,16,12

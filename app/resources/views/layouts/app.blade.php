@@ -21,6 +21,7 @@
                 <a class="{{ request()->routeIs('teacher.dashboard') ? 'active' : '' }}" href="{{ route('teacher.dashboard') }}">@include('partials.icon',['name'=>'home']) Dashboard</a>
                 <a class="{{ request()->routeIs('ai.*') ? 'active' : '' }}" href="{{ route('ai.index') }}">@include('partials.icon',['name'=>'chat']) Tanya AI</a>
                 <a class="{{ request()->routeIs('teacher.students*') ? 'active' : '' }}" href="{{ route('teacher.students') }}">@include('partials.icon',['name'=>'trend']) Analisa Siswa</a>
+                <a class="{{ request()->routeIs('teacher.analytics') ? 'active' : '' }}" href="{{ route('teacher.analytics') }}">@include('partials.icon',['name'=>'chart']) Analitik Model</a>
                 <div class="nav-label">KELOLA</div>
                 <a class="{{ request()->routeIs('teacher.grades*') ? 'active' : '' }}" href="{{ route('teacher.grades') }}">@include('partials.icon',['name'=>'chart']) Input Nilai</a>
                 <a class="{{ request()->routeIs('teacher.assignments*') ? 'active' : '' }}" href="{{ route('teacher.assignments') }}">@include('partials.icon',['name'=>'task']) Tugas</a>

@@ -1,0 +1,9 @@
+fitur,mean_abs_shap,korelasi_nilai_vs_shap,arah
+mapel_pai,0.074,-0.703,lebih rendah -> risiko naik
+mapel_bjawa,0.0502,-0.651,lebih rendah -> risiko naik
+mapel_inf,0.0362,-0.673,lebih rendah -> risiko naik
+mapel_ipa,0.0324,-0.433,lebih rendah -> risiko naik
+mapel_bing,0.0322,-0.632,lebih rendah -> risiko naik
+mapel_mtk,0.0262,0.356,lebih tinggi -> risiko naik
+mapel_ips,0.0258,-0.785,lebih rendah -> risiko naik
+mapel_seni,0.0109,-0.616,lebih rendah -> risiko naik

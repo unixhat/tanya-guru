@@ -1,0 +1,5 @@
+,baris,kolom,persen,berisiko_y1,rasio_y1
+X_train,856,14,79.3,,
+X_test,224,14,20.7,,
+y_train,856,1,79.3,212,0.248
+y_test,224,1,20.7,55,0.246

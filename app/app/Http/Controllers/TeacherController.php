@@ -7,6 +7,7 @@ use App\Models\AssessmentType;
 use App\Models\Classroom;
 use App\Models\Grade;
 use App\Models\Material;
+use App\Models\MlModelSnapshot;
 use App\Models\RiskPrediction;
 use App\Models\Submission;
 use App\Models\Subject;
@@ -26,12 +27,26 @@ class TeacherController extends Controller
     {
         $teacher = $request->user();
         $classIds = $this->classIds($teacher);
+        $studentIds = User::whereIn('classroom_id', $classIds)->where('role', 'student')->pluck('id');
+        $scoreTrend = Grade::where('teacher_id', $teacher->id)
+            ->whereIn('student_id', $studentIds)
+            ->where('subject_id', $teacher->subject_id)
+            ->get()
+            ->groupBy('title')
+            ->map(fn ($rows, $title) => ['title' => $title, 'average' => round($rows->avg('score'), 1)])
+            ->sortBy(function ($row) {
+                $position = array_search($row['title'], ['Harian 1', 'Tugas 1', 'Keterampilan 1', 'Harian 2']);
+                return $position === false ? 99 : $position;
+            })
+            ->values();
         return view('teacher.dashboard', [
             'studentCount' => User::whereIn('classroom_id', $classIds)->where('role', 'student')->count(),
-            'riskCount' => RiskPrediction::whereIn('student_id', User::whereIn('classroom_id', $classIds)->select('id'))->where('status', 'at_risk')->count(),
+            'riskCount' => RiskPrediction::whereIn('student_id', $studentIds)->where('status', 'at_risk')->count(),
             'pendingCount' => Submission::whereIn('assignment_id', Assignment::where('teacher_id', $teacher->id)->select('id'))->whereNull('score')->count(),
             'recentAssignments' => Assignment::with(['classroom', 'subject'])->withCount('submissions')->where('teacher_id', $teacher->id)->latest()->take(5)->get(),
-            'atRisk' => RiskPrediction::with(['student.classroom', 'subject'])->whereIn('student_id', User::whereIn('classroom_id', $classIds)->select('id'))->where('status', 'at_risk')->take(6)->get(),
+            'atRisk' => RiskPrediction::with(['student.classroom', 'subject'])->whereIn('student_id', $studentIds)->where('status', 'at_risk')->take(6)->get(),
+            'scoreTrend' => $scoreTrend,
+            'snapshot' => MlModelSnapshot::latest()->first(),
         ]);
     }
 
@@ -174,6 +189,58 @@ class TeacherController extends Controller
             ->whereIn('classroom_id', $classIds)->where('role', 'student')->orderBy('name')->get();
         $risks = RiskPrediction::with('subject')->whereIn('student_id', $students->pluck('id'))->get()->groupBy('student_id');
         return view('teacher.students', compact('students', 'risks'));
+    }
+
+    public function student(Request $request, User $student): View
+    {
+        $teacher = $request->user();
+        abort_unless(
+            $student->role === 'student'
+            && $student->school_id === $teacher->school_id
+            && in_array($student->classroom_id, $this->classIds($teacher), true),
+            403,
+        );
+
+        $grades = Grade::with(['subject', 'assessmentType'])
+            ->where('student_id', $student->id)->orderBy('assessed_at')->get();
+        $risk = RiskPrediction::with('subject')->where('student_id', $student->id)
+            ->orderByRaw("CASE status WHEN 'at_risk' THEN 1 WHEN 'monitor' THEN 2 ELSE 3 END")->first();
+        $focusSubject = $risk?->subject ?? $teacher->subject ?? $grades->first()?->subject;
+        $trend = collect();
+        if ($focusSubject) {
+            $focusGrades = $grades->where('subject_id', $focusSubject->id)->values();
+            $trend = $focusGrades->map(function (Grade $grade) use ($student, $focusSubject) {
+                $classAverage = Grade::where('classroom_id', $student->classroom_id)
+                    ->where('subject_id', $focusSubject->id)->where('title', $grade->title)->avg('score');
+                return [
+                    'label' => $grade->title,
+                    'score' => (float) $grade->score,
+                    'class_average' => round((float) $classAverage, 1),
+                ];
+            });
+        }
+
+        $subjectAverages = $grades->groupBy('subject_id')->map(function ($rows) use ($student) {
+            $subject = $rows->first()->subject;
+            return [
+                'subject' => $subject,
+                'average' => round($rows->avg('score'), 1),
+                'class_average' => round((float) Grade::where('classroom_id', $student->classroom_id)
+                    ->where('subject_id', $subject->id)->avg('score'), 1),
+            ];
+        })->sortBy('subject.name')->values();
+
+        return view('teacher.student', compact('student', 'grades', 'risk', 'focusSubject', 'trend', 'subjectAverages'));
+    }
+
+    public function analytics(): View
+    {
+        $snapshot = MlModelSnapshot::with([
+            'classMetrics' => fn ($query) => $query->orderBy('grade_level')->orderBy('classroom_name'),
+            'featureMetrics' => fn ($query) => $query->orderBy('rank'),
+        ])->latest()->firstOrFail();
+
+        return view('teacher.analytics', compact('snapshot'));
     }
 
     public function exportGrades(Request $request): StreamedResponse

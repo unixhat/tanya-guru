@@ -1,0 +1,25 @@
+model,set,aturan,ditandai,recall,precision,f2
+Logistic Regression,validasi 2023/2024,ambang tetap 0.25,76,0.7391,0.6711,0.7244
+Logistic Regression,validasi 2023/2024,kuota 20% per tingkat,55,0.6232,0.7818,0.6495
+Logistic Regression,validasi 2023/2024,kuota 25% per tingkat,69,0.7391,0.7391,0.7391
+Logistic Regression,validasi 2023/2024,kuota 30% per tingkat,83,0.8116,0.6747,0.7799
+Logistic Regression,uji 2024/2025,ambang tetap 0.25,55,0.6727,0.6727,0.6727
+Logistic Regression,uji 2024/2025,kuota 25% per tingkat,56,0.6909,0.6786,0.6884
+SVC (RBF),validasi 2023/2024,ambang tetap 0.2,64,0.6232,0.6719,0.6324
+SVC (RBF),validasi 2023/2024,kuota 20% per tingkat,55,0.6232,0.7818,0.6495
+SVC (RBF),validasi 2023/2024,kuota 25% per tingkat,69,0.6957,0.6957,0.6957
+SVC (RBF),validasi 2023/2024,kuota 30% per tingkat,83,0.7826,0.6506,0.7521
+SVC (RBF),uji 2024/2025,ambang tetap 0.2,37,0.5091,0.7568,0.5447
+SVC (RBF),uji 2024/2025,kuota 25% per tingkat,56,0.7455,0.7321,0.7428
+Random Forest,validasi 2023/2024,ambang tetap 0.45,69,0.7101,0.7101,0.7101
+Random Forest,validasi 2023/2024,kuota 20% per tingkat,55,0.5942,0.7455,0.6193
+Random Forest,validasi 2023/2024,kuota 25% per tingkat,69,0.7101,0.7101,0.7101
+Random Forest,validasi 2023/2024,kuota 30% per tingkat,83,0.8116,0.6747,0.7799
+Random Forest,uji 2024/2025,ambang tetap 0.45,37,0.5455,0.8108,0.5837
+Random Forest,uji 2024/2025,kuota 25% per tingkat,56,0.7273,0.7143,0.7246
+XGBoost,validasi 2023/2024,ambang tetap 0.3,86,0.8116,0.6512,0.7735
+XGBoost,validasi 2023/2024,kuota 20% per tingkat,55,0.6232,0.7818,0.6495
+XGBoost,validasi 2023/2024,kuota 25% per tingkat,69,0.7101,0.7101,0.7101
+XGBoost,validasi 2023/2024,kuota 30% per tingkat,83,0.7971,0.6627,0.766
+XGBoost,uji 2024/2025,ambang tetap 0.3,38,0.5455,0.7895,0.5814
+XGBoost,uji 2024/2025,kuota 25% per tingkat,56,0.7455,0.7321,0.7428

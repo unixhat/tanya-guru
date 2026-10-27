@@ -10,6 +10,7 @@ use App\Models\Grade;
 use App\Models\Material;
 use App\Models\School;
 use App\Models\Subject;
+use App\Models\Submission;
 use App\Models\User;
 use App\Services\RiskService;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -66,7 +67,6 @@ class DatabaseSeeder extends Seeder
         );
 
         $studentNames = ['Rizki Ananda', 'Aulia Safitri', 'Bagas Pratama', 'Dewi Puspitasari', 'Fajar Nugroho', 'Hana Kartika', 'Ilham Maulana', 'Nadia Permata'];
-        $scores = [64, 78, 71, 66, 88, 84, 76, 92];
         $students = collect($studentNames)->map(function ($name, $index) use ($school, $classroom, $passwords) {
             $username = $index === 0 ? 'rizki' : 'siswa'.($index + 1);
             return User::updateOrCreate(['username' => $username], [
@@ -75,15 +75,49 @@ class DatabaseSeeder extends Seeder
             ]);
         });
 
+        $mathScores = [
+            [76, 64, 74, 78], [82, 79, 84, 80], [84, 72, 76, 78], [77, 65, 72, 74],
+            [79, 66, 73, 72], [86, 84, 88, 85], [78, 76, 80, 79], [92, 90, 94, 91],
+        ];
+        $subjectScores = [
+            'IPA' => [77, 84, 76, 78, 74, 88, 80, 91],
+            'BIN' => [84, 86, 79, 81, 78, 90, 82, 93],
+            'BIG' => [81, 83, 75, 77, 73, 87, 79, 92],
+        ];
+
+        Grade::where('school_id', $school->id)->where('title', 'PR Persamaan Linear')->delete();
+
         foreach ($students as $index => $student) {
-            foreach ([['Harian', 'Harian 1', min(100, $scores[$index] + 5)], ['Harian', 'Harian 2', $scores[$index]], ['Tugas', 'PR Persamaan Linear', min(100, $scores[$index] + 8)]] as [$type, $title, $score]) {
+            $mathRows = [
+                ['Harian', 'Harian 1', $mathScores[$index][0], 21],
+                ['Tugas', 'Tugas 1', $mathScores[$index][2], 14],
+                ['Keterampilan', 'Keterampilan 1', $mathScores[$index][3], 9],
+                ['Harian', 'Harian 2', $mathScores[$index][1], 5],
+            ];
+            foreach ($mathRows as [$type, $title, $score, $daysAgo]) {
                 Grade::updateOrCreate(
                     ['student_id' => $student->id, 'subject_id' => $subjects['MTK']->id, 'assessment_type_id' => $types[$type]->id, 'title' => $title],
                     [
                         'school_id' => $school->id, 'teacher_id' => $teacher->id, 'classroom_id' => $classroom->id,
-                        'score' => $score, 'assessed_at' => now()->subDays($title === 'Harian 1' ? 14 : 5),
+                        'score' => $score, 'assessed_at' => now()->subDays($daysAgo),
                     ],
                 );
+            }
+
+            foreach ($subjectScores as $code => $scores) {
+                foreach ([
+                    ['Harian', 'Harian 1', $scores[$index]],
+                    ['Tugas', 'Tugas 1', min(100, $scores[$index] + 2)],
+                    ['Keterampilan', 'Keterampilan 1', min(100, $scores[$index] + 1)],
+                ] as [$type, $title, $score]) {
+                    Grade::updateOrCreate(
+                        ['student_id' => $student->id, 'subject_id' => $subjects[$code]->id, 'assessment_type_id' => $types[$type]->id, 'title' => $title],
+                        [
+                            'school_id' => $school->id, 'teacher_id' => $teacher->id, 'classroom_id' => $classroom->id,
+                            'score' => $score, 'assessed_at' => now()->subDays($title === 'Harian 1' ? 20 : ($title === 'Tugas 1' ? 12 : 7)),
+                        ],
+                    );
+                }
             }
         }
 
@@ -105,7 +139,7 @@ class DatabaseSeeder extends Seeder
             ],
         );
 
-        Assignment::firstOrCreate(
+        $mathAssignment = Assignment::updateOrCreate(
             ['school_id' => $school->id, 'classroom_id' => $classroom->id, 'subject_id' => $subjects['MTK']->id, 'title' => 'PR Persamaan Linear'],
             [
                 'teacher_id' => $teacher->id, 'assessment_type_id' => $types['Tugas']->id,
@@ -113,6 +147,27 @@ class DatabaseSeeder extends Seeder
                 'due_at' => now()->addDays(4)->setTime(23, 59), 'status' => 'published',
             ],
         );
+
+        Assignment::updateOrCreate(
+            ['school_id' => $school->id, 'classroom_id' => $classroom->id, 'subject_id' => $subjects['IPA']->id, 'title' => 'Ringkasan Sistem Pencernaan'],
+            [
+                'teacher_id' => $teacher->id, 'assessment_type_id' => $types['Tugas']->id,
+                'description' => 'Buat bagan urutan organ pencernaan dan jelaskan fungsi utama setiap organ.',
+                'due_at' => now()->addDays(7)->setTime(23, 59), 'status' => 'published',
+            ],
+        );
+
+        foreach ($students->take(6) as $index => $student) {
+            Submission::updateOrCreate(
+                ['assignment_id' => $mathAssignment->id, 'student_id' => $student->id],
+                [
+                    'answer' => '2x + 6 = 18, maka 2x = 12 dan x = 6.',
+                    'submitted_at' => now()->subDays(1),
+                    'score' => $index < 4 ? 80 + $index : null,
+                    'feedback' => $index < 4 ? 'Langkah penyelesaian sudah tepat.' : null,
+                ],
+            );
+        }
 
         Exercise::firstOrCreate(
             ['student_id' => $students->first()->id, 'subject_id' => $subjects['MTK']->id, 'title' => 'Latihan Persamaan Linear 1'],
@@ -122,6 +177,25 @@ class DatabaseSeeder extends Seeder
             ],
         );
 
-        app(RiskService::class)->refreshClass($school->id, $classroom->id, $subjects['MTK']->id);
+        Exercise::firstOrCreate(
+            ['student_id' => $students->first()->id, 'subject_id' => $subjects['MTK']->id, 'title' => 'Latihan Persamaan Linear 2'],
+            [
+                'school_id' => $school->id, 'question' => 'Tentukan nilai x pada 3x + 5 = 20.',
+                'expected_answer' => 'x = 5',
+            ],
+        );
+
+        Exercise::firstOrCreate(
+            ['student_id' => $students->first()->id, 'subject_id' => $subjects['IPA']->id, 'title' => 'Latihan Sistem Pencernaan'],
+            [
+                'school_id' => $school->id, 'question' => 'Organ apa yang menjadi lokasi utama penyerapan sari makanan?',
+                'expected_answer' => 'usus halus',
+            ],
+        );
+
+        foreach ($subjects as $subject) {
+            app(RiskService::class)->refreshClass($school->id, $classroom->id, $subject->id);
+        }
+        $this->call(MachineLearningSeeder::class);
     }
 }

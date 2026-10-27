@@ -58,10 +58,37 @@ class StudentController extends Controller
     {
         $student = $request->user();
         $grades = Grade::with(['subject', 'assessmentType'])->where('student_id', $student->id)->latest('assessed_at')->get();
+        $risks = RiskPrediction::with('subject')->where('student_id', $student->id)->get();
+        $focusRisk = $risks->sortBy(fn ($risk) => ['at_risk' => 1, 'monitor' => 2, 'good' => 3][$risk->status])->first();
+        $focusSubject = $focusRisk?->subject ?? $grades->first()?->subject;
+        $trend = collect();
+        if ($focusSubject) {
+            $trend = $grades->where('subject_id', $focusSubject->id)->sortBy('assessed_at')->values()->map(function (Grade $grade) use ($student, $focusSubject) {
+                return [
+                    'label' => $grade->title,
+                    'score' => (float) $grade->score,
+                    'class_average' => round((float) Grade::where('classroom_id', $student->classroom_id)
+                        ->where('subject_id', $focusSubject->id)->where('title', $grade->title)->avg('score'), 1),
+                ];
+            });
+        }
+        $subjectAverages = $grades->groupBy('subject_id')->map(function ($rows) use ($student) {
+            $subject = $rows->first()->subject;
+            return [
+                'subject' => $subject,
+                'average' => round($rows->avg('score'), 1),
+                'class_average' => round((float) Grade::where('classroom_id', $student->classroom_id)
+                    ->where('subject_id', $subject->id)->avg('score'), 1),
+            ];
+        })->sortBy('subject.name')->values();
         return view('student.grades', [
             'grades' => $grades,
             'averages' => $grades->groupBy('subject.name')->map(fn ($items) => round($items->avg('score'), 1)),
-            'risks' => RiskPrediction::with('subject')->where('student_id', $student->id)->get(),
+            'risks' => $risks,
+            'focusRisk' => $focusRisk,
+            'focusSubject' => $focusSubject,
+            'trend' => $trend,
+            'subjectAverages' => $subjectAverages,
         ]);
     }
 

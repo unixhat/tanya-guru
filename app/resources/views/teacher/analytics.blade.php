@@ -1,0 +1,25 @@
+@extends('layouts.app')
+@section('title','Analitik Model · TanyaGuru')
+@section('page-title','Analitik Model Early Warning')
+@section('page-subtitle','Data penelitian asli yang sudah dianonimkan · data uji '.$snapshot->evaluation_period)
+@section('top-actions')<span class="badge green">Sumber terverifikasi</span>@endsection
+@section('content')
+<div class="source-notice"><strong>{{ $snapshot->source_label }}</strong><span>Hanya agregat yang dimasukkan. Nama, NIS, dan NISN siswa tidak disimpan di website.</span></div>
+
+<div class="grid four stats model-stats">
+    <div class="card stat"><div class="label">Pasangan data</div><div class="value">{{ number_format($snapshot->dataset_pairs,0,',','.') }}</div><div class="hint">5 tahun ajaran</div></div>
+    <div class="card stat"><div class="label">Data uji</div><div class="value">{{ $snapshot->test_students }}</div><div class="hint">Siswa anonim</div></div>
+    <div class="card stat accent-stat"><div class="label">Recall risiko</div><div class="value">{{ number_format($snapshot->quota_recall*100,1,',','.') }}%</div><div class="hint">Kuota {{ $snapshot->quota_percent }}% per tingkat</div></div>
+    <div class="card stat"><div class="label">Precision</div><div class="value">{{ number_format($snapshot->quota_precision*100,1,',','.') }}%</div><div class="hint">{{ $snapshot->quota_flagged_students }} siswa ditandai</div></div>
+</div>
+
+<section class="card panel model-flow-card"><div class="section-head"><div><h2>Alur early warning</h2><p>Dari nilai semester berjalan sampai intervensi guru.</p></div><span class="badge blue">{{ $snapshot->model_name }}</span></div><div class="model-flow"><div><span>01</span><strong>Nilai anonim</strong><small>{{ $snapshot->dataset_pairs }} pasangan</small></div><b>→</b><div><span>02</span><strong>Feature set</strong><small>Mapel, tingkat, rombel</small></div><b>→</b><div><span>03</span><strong>Prediksi</strong><small>{{ number_format($snapshot->prediction_time_ms,0) }} ms / {{ $snapshot->test_students }} siswa</small></div><b>→</b><div><span>04</span><strong>Kuota {{ $snapshot->quota_percent }}%</strong><small>{{ $snapshot->quota_flagged_students }} ditandai</small></div><b>→</b><div><span>05</span><strong>Tindak lanjut</strong><small>Latihan + materi</small></div></div></section>
+
+<div class="grid analytics-grid">
+<section class="card panel"><div class="section-head"><div><h2>Faktor model paling berpengaruh</h2><p>Mean absolute SHAP, bukan hubungan sebab-akibat.</p></div></div>@php($maxFeature=max((float)$snapshot->featureMetrics->max('mean_abs_shap'),0.0001))<div class="feature-bars">@foreach($snapshot->featureMetrics->take(8) as $feature)<div class="feature-row"><div><strong>{{ $feature->feature_name }}</strong><small>{{ $feature->direction ?: 'Pengaruh dipelajari model' }}</small></div><div class="feature-track"><span style="width:{{ ((float)$feature->mean_abs_shap/$maxFeature)*100 }}%"></span></div><b>{{ number_format($feature->mean_abs_shap,3,',','.') }}</b></div>@endforeach</div></section>
+
+<section class="card panel"><div class="section-head"><div><h2>Kinerja model</h2><p>Threshold-independent dan aturan operasional.</p></div></div><div class="metric-rings"><div class="metric-ring" style="--value:{{ $snapshot->roc_auc*100 }}"><span>{{ number_format($snapshot->roc_auc,3) }}</span><small>ROC-AUC</small></div><div class="metric-ring" style="--value:{{ $snapshot->pr_auc*100 }}"><span>{{ number_format($snapshot->pr_auc,3) }}</span><small>PR-AUC</small></div><div class="metric-ring amber-ring" style="--value:{{ $snapshot->quota_recall*100 }}"><span>{{ number_format($snapshot->quota_recall*100,1) }}%</span><small>Recall kuota</small></div></div><div class="model-detail"><div><span>Ukuran model</span><strong>{{ number_format($snapshot->model_size_kb,1,',','.') }} KB</strong></div><div><span>Waktu prediksi</span><strong>{{ number_format($snapshot->prediction_time_ms,0) }} ms</strong></div><div><span>F2 operasional</span><strong>{{ number_format($snapshot->quota_f2,3) }}</strong></div></div></section>
+</div>
+
+<section class="card panel"><div class="section-head"><div><h2>Sebaran hasil per rombel</h2><p>Ambang {{ number_format($snapshot->threshold,1,',','.') }} pada data uji {{ $snapshot->evaluation_period }}: {{ $snapshot->actual_risk_students }} siswa aktual berisiko.</p></div></div><div class="class-metric-grid">@foreach($snapshot->classMetrics as $class)<div class="class-metric"><div><strong>{{ $class->grade_level.$class->classroom_name }}</strong><span>{{ $class->student_count }} siswa</span></div><div class="dual-track"><span style="width:{{ $class->student_count?($class->flagged_count/$class->student_count*100):0 }}%"></span><i style="left:{{ $class->student_count?($class->actual_risk_count/$class->student_count*100):0 }}%"></i></div><small><b>{{ $class->flagged_count }}</b> ditandai · {{ $class->actual_risk_count }} aktual</small></div>@endforeach</div><div class="chart-note"><span class="legend-dot blue"></span>Ditandai model <span class="class-marker"></span>Aktual berisiko</div></section>
+@endsection

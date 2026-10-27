@@ -1,0 +1,6 @@
+,nilai
+model,SVC (RBF)
+ambang,0.2
+ukuran_file_kb,40.7
+waktu_prediksi_ms,11.0
+jumlah_siswa_diprediksi,224

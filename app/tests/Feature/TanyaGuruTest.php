@@ -6,6 +6,7 @@ use App\Models\Assignment;
 use App\Models\AssessmentType;
 use App\Models\Classroom;
 use App\Models\Grade;
+use App\Models\MlModelSnapshot;
 use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,6 +41,49 @@ class TanyaGuruTest extends TestCase
         $student = User::where('username', 'rizki')->firstOrFail();
         $this->actingAs($student)->get(route('teacher.grades'))->assertForbidden();
         $this->actingAs($student)->get(route('student.grades'))->assertOk();
+    }
+
+    public function test_teacher_can_open_anonymized_model_analytics(): void
+    {
+        $teacher = User::where('username', 'guru.matematika')->firstOrFail();
+
+        $this->actingAs($teacher)->get(route('teacher.analytics'))
+            ->assertOk()
+            ->assertSee('Analitik Model Early Warning')
+            ->assertSee('1.080')
+            ->assertSee('74,5%')
+            ->assertSee('Nama, NIS, dan NISN siswa tidak disimpan');
+
+        $this->assertDatabaseHas('ml_model_snapshots', [
+            'model_name' => 'SVC (RBF)',
+            'test_students' => 224,
+            'quota_flagged_students' => 56,
+        ]);
+        $this->assertSame(7, MlModelSnapshot::firstOrFail()->classMetrics()->count());
+    }
+
+    public function test_teacher_can_open_student_analysis_but_student_cannot(): void
+    {
+        $teacher = User::where('username', 'guru.matematika')->firstOrFail();
+        $student = User::where('username', 'rizki')->firstOrFail();
+
+        $this->actingAs($teacher)->get(route('teacher.students.show', $student))
+            ->assertOk()
+            ->assertSee('Perkembangan nilai Matematika')
+            ->assertSee('Nilai semua mata pelajaran');
+
+        $this->actingAs($student)->get(route('teacher.students.show', $student))->assertForbidden();
+    }
+
+    public function test_student_grades_page_contains_live_analysis(): void
+    {
+        $student = User::where('username', 'rizki')->firstOrFail();
+
+        $this->actingAs($student)->get(route('student.grades'))
+            ->assertOk()
+            ->assertSee('Perkembangan nilai Matematika')
+            ->assertSee('Perbandingan mata pelajaran')
+            ->assertSee('Saran belajar');
     }
 
     public function test_teacher_can_store_valid_grades_but_not_out_of_range_scores(): void

@@ -43,6 +43,8 @@ Route::middleware('auth')->group(function () {
         Route::delete('/assignments/{assignment}', [TeacherController::class, 'destroyAssignment'])->name('assignments.destroy');
         Route::post('/submissions/{submission}/grade', [TeacherController::class, 'gradeSubmission'])->name('submissions.grade');
         Route::get('/students', [TeacherController::class, 'students'])->name('students');
+        Route::get('/students/{student}', [TeacherController::class, 'student'])->name('students.show');
+        Route::get('/model-analytics', [TeacherController::class, 'analytics'])->name('analytics');
     });
 
     Route::middleware('role:student')->prefix('student')->name('student.')->group(function () {
