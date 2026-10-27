@@ -37,7 +37,7 @@ class GeminiClient
         $request = $this->http
             ->acceptJson()
             ->timeout(30)
-            ->retry(2, 300);
+            ->connectTimeout(5);
         if ($this->usesRelay()) {
             $request->withToken((string) config('services.gemini.relay_token'));
             $url = (string) config('services.gemini.relay_url');
