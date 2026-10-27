@@ -5,7 +5,7 @@
 FROM composer:2 AS vendor
 WORKDIR /app
 COPY tanya-guru/app/composer.json tanya-guru/app/composer.lock ./
-RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction --no-progress
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction --no-progress --ignore-platform-req=ext-gd
 COPY tanya-guru/app/ ./
 RUN composer dump-autoload --no-dev --optimize --no-scripts \
  && rm -rf storage/logs/* storage/framework/cache/data/* storage/framework/sessions/* storage/framework/views/* \
