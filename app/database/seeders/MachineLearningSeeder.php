@@ -23,7 +23,7 @@ class MachineLearningSeeder extends Seeder
         $deployment = collect($this->csv('deployment_metrics.csv'))->pluck('nilai', '_row');
         $classes = collect($this->csv('class_metrics.csv'));
 
-        if (! $metrics || ! $quota || ! $summary->has('berisiko') || ! $partitions->has('X_train')) {
+        if (!$metrics || !$quota || !$summary->has('berisiko') || !$partitions->has('X_train')) {
             throw new RuntimeException('Machine-learning aggregate sources are incomplete.');
         }
 

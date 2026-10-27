@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Assignment;
 use App\Models\AssessmentType;
 use App\Models\Classroom;
-use App\Models\Grade;
 use App\Models\MlModelSnapshot;
 use App\Models\Subject;
 use App\Models\User;
