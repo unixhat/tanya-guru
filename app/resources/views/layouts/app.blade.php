@@ -13,11 +13,11 @@
     <aside class="sidebar">
         <a class="brand" href="{{ route('dashboard') }}"><img src="/icon-tg.svg" alt=""><span><span class="tanya">Tanya</span><i class="brand-dot"></i><span class="guru">Guru</span></span></a>
         <nav class="nav">
-            @if(auth()->user()->is('admin'))
+            @if(auth()->user()->hasRole('admin'))
                 <a class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">@include('partials.icon',['name'=>'home']) Dashboard</a>
                 <a class="{{ request()->routeIs('admin.users*') ? 'active' : '' }}" href="{{ route('admin.users') }}">@include('partials.icon',['name'=>'users']) Pengguna</a>
                 <a class="{{ request()->routeIs('admin.settings*') ? 'active' : '' }}" href="{{ route('admin.settings') }}">@include('partials.icon',['name'=>'settings']) Data Sekolah</a>
-            @elseif(auth()->user()->is('teacher'))
+            @elseif(auth()->user()->hasRole('teacher'))
                 <a class="{{ request()->routeIs('teacher.dashboard') ? 'active' : '' }}" href="{{ route('teacher.dashboard') }}">@include('partials.icon',['name'=>'home']) Dashboard</a>
                 <a class="{{ request()->routeIs('ai.*') ? 'active' : '' }}" href="{{ route('ai.index') }}">@include('partials.icon',['name'=>'chat']) Tanya AI</a>
                 <a class="{{ request()->routeIs('teacher.students*') ? 'active' : '' }}" href="{{ route('teacher.students') }}">@include('partials.icon',['name'=>'trend']) Analisa Siswa</a>

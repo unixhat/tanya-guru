@@ -40,7 +40,7 @@ class User extends Authenticatable
         return $this->hasMany(Grade::class, 'student_id');
     }
 
-    public function is(string $role): bool
+    public function hasRole(string $role): bool
     {
         return $this->role === $role;
     }

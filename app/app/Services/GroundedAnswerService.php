@@ -20,9 +20,9 @@ class GroundedAnswerService
             ->where('subject_id', $subjectId)
             ->whereNotNull('published_at');
 
-        if ($user->is('student')) {
+        if ($user->hasRole('student')) {
             $query->where('classroom_id', $user->classroom_id);
-        } elseif ($user->is('teacher')) {
+        } elseif ($user->hasRole('teacher')) {
             $query->where('teacher_id', $user->id);
         }
 
