@@ -98,6 +98,19 @@ class TanyaGuruTest extends TestCase
             ->assertSee('Sistem Pencernaan Manusia');
     }
 
+    public function test_teacher_can_open_materials_and_assignments(): void
+    {
+        $teacher = User::where('username', 'guru.matematika')->firstOrFail();
+
+        $this->actingAs($teacher)->get(route('teacher.materials'))
+            ->assertOk()
+            ->assertSee('Persamaan Linear Satu Variabel');
+
+        $this->actingAs($teacher)->get(route('teacher.assignments'))
+            ->assertOk()
+            ->assertSee('PR Persamaan Linear');
+    }
+
     public function test_teacher_can_store_valid_grades_but_not_out_of_range_scores(): void
     {
         $teacher = User::where('username', 'guru.matematika')->firstOrFail();
