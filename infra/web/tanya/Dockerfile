@@ -11,7 +11,7 @@ RUN composer dump-autoload --no-dev --optimize --no-scripts \
  && rm -rf storage/logs/* storage/framework/cache/data/* storage/framework/sessions/* storage/framework/views/* \
            bootstrap/cache/*.php tests node_modules .env
 
-FROM dunglas/frankenphp:1.13.0-php8.4-alpine
+FROM dunglas/frankenphp:1.13.5-php8.4-alpine
 # The stock binary carries a file capability (bind ports < 1024). With all capabilities dropped and
 # no-new-privileges such a binary cannot even start, and :8080 does not need it: strip it.
 RUN install-php-extensions pdo_mysql intl zip bcmath pcntl gd \
