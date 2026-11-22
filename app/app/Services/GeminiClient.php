@@ -7,6 +7,8 @@ use RuntimeException;
 
 class GeminiClient
 {
+    public const TUTOR_INSTRUCTION = 'Kamu adalah tutor sekolah berbahasa Indonesia. Jawab hanya berdasarkan materi yang diberikan. Jangan menambah fakta dari luar materi. Jika materi tidak cukup, katakan dengan jujur. Gunakan bahasa sederhana, ringkas, tanpa Markdown, dan jangan mengarang kutipan.';
+
     public function __construct(private readonly HttpFactory $http) {}
 
     public function isConfigured(): bool
@@ -16,22 +18,31 @@ class GeminiClient
 
     public function answer(string $question, string $context, string $source): string
     {
+        return $this->generate(
+            self::TUTOR_INSTRUCTION,
+            "Sumber: {$source}\n\nMateri:\n{$context}\n\nPertanyaan siswa:\n{$question}",
+        );
+    }
+
+    /** One generateContent call (directly or through the relay); returns the text of the first candidate. */
+    public function generate(string $instruction, string $prompt, int $maxTokens = 600, float $temperature = 0.2): string
+    {
         $model = (string) config('services.gemini.model', 'gemini-3.5-flash-lite');
         $payload = [
             'systemInstruction' => [
                 'parts' => [[
-                    'text' => 'Kamu adalah tutor sekolah berbahasa Indonesia. Jawab hanya berdasarkan materi yang diberikan. Jangan menambah fakta dari luar materi. Jika materi tidak cukup, katakan dengan jujur. Gunakan bahasa sederhana, ringkas, tanpa Markdown, dan jangan mengarang kutipan.',
+                    'text' => $instruction,
                 ]],
             ],
             'contents' => [[
                 'role' => 'user',
                 'parts' => [[
-                    'text' => "Sumber: {$source}\n\nMateri:\n{$context}\n\nPertanyaan siswa:\n{$question}",
+                    'text' => $prompt,
                 ]],
             ]],
             'generationConfig' => [
-                'temperature' => 0.2,
-                'maxOutputTokens' => 600,
+                'temperature' => $temperature,
+                'maxOutputTokens' => $maxTokens,
             ],
         ];
         $request = $this->http

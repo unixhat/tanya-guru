@@ -6,6 +6,9 @@ use App\Models\AssessmentType;
 use App\Models\Classroom;
 use App\Models\Subject;
 use App\Models\User;
+use App\Services\GradeReportService;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -62,6 +65,38 @@ class AdminController extends Controller
         return back()->with('success', 'Akun berhasil dihapus.');
     }
 
+    public function editUser(Request $request, User $user): View
+    {
+        $schoolId = $request->user()->school_id;
+        abort_unless($user->school_id === $schoolId, 403);
+        return view('admin.user-edit', [
+            'user' => $user,
+            'classrooms' => Classroom::where('school_id', $schoolId)->orderBy('name')->get(),
+            'subjects' => Subject::where('school_id', $schoolId)->orderBy('name')->get(),
+        ]);
+    }
+
+    public function updateUser(Request $request, User $user): RedirectResponse
+    {
+        $schoolId = $request->user()->school_id;
+        abort_unless($user->school_id === $schoolId, 403);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:160', Rule::unique('users', 'email')->ignore($user->id)],
+            'role' => ['required', Rule::in(['admin', 'teacher', 'student'])],
+            'classroom_id' => ['nullable', Rule::exists('classrooms', 'id')->where('school_id', $schoolId)],
+            'subject_id' => ['nullable', Rule::exists('subjects', 'id')->where('school_id', $schoolId)],
+            'active' => ['required', 'boolean'],
+            'password' => ['nullable', 'string', 'min:10'],
+        ]);
+        abort_if($user->id === $request->user()->id && (! $data['active'] || $data['role'] !== 'admin'), 422, 'Admin tidak dapat menonaktifkan akunnya sendiri.');
+        if (blank($data['password'])) {
+            unset($data['password']);
+        }
+        $user->update($data);
+        return redirect()->route('admin.users')->with('success', 'Akun '.$user->name.' diperbarui.');
+    }
+
     public function settings(Request $request): View
     {
         $schoolId = $request->user()->school_id;
@@ -69,6 +104,60 @@ class AdminController extends Controller
             'classrooms' => Classroom::where('school_id', $schoolId)->orderBy('name')->get(),
             'subjects' => Subject::where('school_id', $schoolId)->orderBy('name')->get(),
             'assessmentTypes' => AssessmentType::where('school_id', $schoolId)->orderBy('id')->get(),
+            'teachers' => User::where('school_id', $schoolId)->where('role', 'teacher')->orderBy('name')->get(),
+            'teaching' => DB::table('teaching_assignments')
+                ->join('users', 'users.id', '=', 'teaching_assignments.teacher_id')
+                ->join('classrooms', 'classrooms.id', '=', 'teaching_assignments.classroom_id')
+                ->join('subjects', 'subjects.id', '=', 'teaching_assignments.subject_id')
+                ->where('users.school_id', $schoolId)
+                ->orderBy('classrooms.name')->orderBy('subjects.name')
+                ->get(['teaching_assignments.id', 'users.name as teacher', 'classrooms.name as classroom', 'subjects.name as subject']),
+        ]);
+    }
+
+    public function storeTeaching(Request $request): RedirectResponse
+    {
+        $schoolId = $request->user()->school_id;
+        $data = $request->validate([
+            'teacher_id' => ['required', Rule::exists('users', 'id')->where('school_id', $schoolId)->where('role', 'teacher')],
+            'classroom_id' => ['required', Rule::exists('classrooms', 'id')->where('school_id', $schoolId)],
+            'subject_id' => ['required', Rule::exists('subjects', 'id')->where('school_id', $schoolId)],
+        ]);
+        DB::table('teaching_assignments')->updateOrInsert($data, ['created_at' => now(), 'updated_at' => now()]);
+        return back()->with('success', 'Guru pengampu disimpan.');
+    }
+
+    public function destroyTeaching(Request $request, int $id): RedirectResponse
+    {
+        $row = DB::table('teaching_assignments')->join('users', 'users.id', '=', 'teaching_assignments.teacher_id')
+            ->where('teaching_assignments.id', $id)->first(['users.school_id']);
+        abort_unless($row && $row->school_id === $request->user()->school_id, 403);
+        DB::table('teaching_assignments')->where('id', $id)->delete();
+        return back()->with('success', 'Guru pengampu dihapus.');
+    }
+
+    public function reports(Request $request, GradeReportService $reports): View
+    {
+        $schoolId = $request->user()->school_id;
+        $classrooms = Classroom::where('school_id', $schoolId)->orderBy('name')->get();
+        $classroom = $classrooms->firstWhere('id', $request->integer('classroom')) ?? $classrooms->first();
+        return view('admin.reports', ['classrooms' => $classrooms, 'report' => $classroom ? $reports->build($classroom) : null]);
+    }
+
+    public function reportExcel(Request $request, Classroom $classroom, GradeReportService $reports): Response
+    {
+        abort_unless($classroom->school_id === $request->user()->school_id, 403);
+        return response()->download($reports->xlsx($classroom), 'laporan-nilai-'.$classroom->name.'.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend();
+    }
+
+    public function reportPdf(Request $request, Classroom $classroom, GradeReportService $reports): Response
+    {
+        abort_unless($classroom->school_id === $request->user()->school_id, 403);
+        return response($reports->pdf($classroom), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="laporan-nilai-'.$classroom->name.'.pdf"',
         ]);
     }
 

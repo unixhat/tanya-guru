@@ -102,6 +102,15 @@ return [
             'processors' => [PsrLogMessageProcessor::class],
         ],
 
+        // Failures of the AI and prediction services (fallback taken), kept apart so they can be read in one place.
+        'ai' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/ai.log'),
+            'level' => 'warning',
+            'days' => 30,
+            'replace_placeholders' => true,
+        ],
+
         'stderr' => [
             'driver' => 'monolog',
             'level' => env('LOG_LEVEL', 'debug'),

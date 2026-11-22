@@ -1,0 +1,174 @@
+{
+    "model_name": "Tuned SVC (RBF) - peringatan dini siswa berisiko",
+    "trained_date": "2026-10-29",
+    "objek": "sekolah mitra penelitian",
+    "target": "berisiko = 1 jika siswa masuk 25% terbawah angkatannya pada semester ganjil t+1",
+    "arsitektur": [
+        "ColumnTransformer(num: SimpleImputer(median) + RobustScaler -> 13 mapel; ord: SimpleImputer(most_frequent) -> tingkat, kuartil_bawah_t; kat: OneHotEncoder(handle_unknown=ignore) -> rombel)",
+        "SVC(kernel=rbf, probability=True)"
+    ],
+    "best_params": {
+        "C": 5,
+        "gamma": "scale",
+        "class_weight": {
+            "0": 1,
+            "1": 4
+        }
+    },
+    "kolom_input": [
+        "tingkat",
+        "kuartil_bawah_t",
+        "rombel",
+        "mapel_pai",
+        "mapel_pkn",
+        "mapel_bind",
+        "mapel_mtk",
+        "mapel_ipa",
+        "mapel_ips",
+        "mapel_bing",
+        "mapel_pjok",
+        "mapel_inf",
+        "mapel_seni",
+        "mapel_bjawa",
+        "mapel_barab",
+        "mapel_nu"
+    ],
+    "rentang_valid": {
+        "tingkat": [
+            7,
+            8
+        ],
+        "kuartil_bawah_t": [
+            0,
+            1
+        ],
+        "mapel": [
+            0,
+            100
+        ],
+        "mapel_minimal_terisi": 7
+    },
+    "median_latih_mapel": {
+        "mapel_pai": 77.5,
+        "mapel_pkn": 78.5,
+        "mapel_bind": 74.5,
+        "mapel_mtk": 73.0,
+        "mapel_ipa": 72.0,
+        "mapel_ips": 78.0,
+        "mapel_bing": 74.5,
+        "mapel_pjok": 80.0,
+        "mapel_inf": 75.5,
+        "mapel_seni": 77.5,
+        "mapel_bjawa": 76.5,
+        "mapel_barab": 76.0,
+        "mapel_nu": 78.5
+    },
+    "rentang_latih_mapel": {
+        "mapel_pai": [
+            70.0,
+            97.0
+        ],
+        "mapel_pkn": [
+            71.0,
+            94.0
+        ],
+        "mapel_bind": [
+            63.0,
+            88.0
+        ],
+        "mapel_mtk": [
+            60.0,
+            92.5
+        ],
+        "mapel_ipa": [
+            62.5,
+            95.5
+        ],
+        "mapel_ips": [
+            69.5,
+            96.0
+        ],
+        "mapel_bing": [
+            70.0,
+            96.0
+        ],
+        "mapel_pjok": [
+            69.0,
+            94.0
+        ],
+        "mapel_inf": [
+            66.5,
+            92.0
+        ],
+        "mapel_seni": [
+            71.0,
+            90.5
+        ],
+        "mapel_bjawa": [
+            67.5,
+            95.0
+        ],
+        "mapel_barab": [
+            66.0,
+            98.0
+        ],
+        "mapel_nu": [
+            69.5,
+            94.5
+        ]
+    },
+    "optimal_threshold": 0.2,
+    "zona_abu_abu": [
+        0.1,
+        0.3
+    ],
+    "aturan_kuota": {
+        "q": 0.25,
+        "per": "tingkat"
+    },
+    "data_latih": {
+        "tahun_ajaran": [
+            "2022/2023",
+            "2023/2024"
+        ],
+        "baris": 506,
+        "berisiko": 124
+    },
+    "data_uji": {
+        "tahun_ajaran": "2024/2025",
+        "baris": 224,
+        "berisiko": 55
+    },
+    "test_metrics": {
+        "ambang tetap 0,20": {
+            "accuracy": 0.8393,
+            "precision": 0.7568,
+            "recall": 0.5091,
+            "f1": 0.6087,
+            "f2": 0.5447,
+            "roc_auc": 0.9212,
+            "pr_auc": 0.7934
+        },
+        "kuota 25% per tingkat": {
+            "accuracy": 0.8705,
+            "precision": 0.7321,
+            "recall": 0.7455,
+            "f1": 0.7387,
+            "f2": 0.7428,
+            "roc_auc": 0.9212,
+            "pr_auc": 0.7934
+        }
+    },
+    "versi_pustaka": {
+        "Python": "3.13.18",
+        "pandas": "2.2.3",
+        "NumPy": "2.1.3",
+        "scikit-learn": "1.6.1",
+        "joblib": "1.6.0",
+        "SHAP": "0.54.1",
+        "FastAPI": "0.141.1",
+        "Pydantic": "2.14.1",
+        "Gradio": "6.30.0",
+        "Uvicorn": "0.54.0"
+    }
+}

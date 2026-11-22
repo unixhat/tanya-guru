@@ -12,6 +12,7 @@ use App\Models\School;
 use App\Models\Subject;
 use App\Models\Submission;
 use App\Models\User;
+use App\Services\MaterialIndexer;
 use App\Services\RiskService;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -37,13 +38,23 @@ class DatabaseSeeder extends Seeder
         $school = School::firstOrCreate(['name' => 'Sekolah Demo']);
         $classroom = Classroom::firstOrCreate(['school_id' => $school->id, 'name' => '8B'], ['grade_level' => 8]);
 
+        // ml_feature = the input column of the early-warning model (Pembelajaran Mesin, Tuned SVC) for this subject.
         $subjects = collect([
-            ['code' => 'MTK', 'name' => 'Matematika'],
-            ['code' => 'IPA', 'name' => 'Ilmu Pengetahuan Alam'],
-            ['code' => 'BIN', 'name' => 'Bahasa Indonesia'],
-            ['code' => 'BIG', 'name' => 'Bahasa Inggris'],
+            ['code' => 'MTK', 'name' => 'Matematika', 'ml' => 'mapel_mtk'],
+            ['code' => 'IPA', 'name' => 'Ilmu Pengetahuan Alam', 'ml' => 'mapel_ipa'],
+            ['code' => 'BIN', 'name' => 'Bahasa Indonesia', 'ml' => 'mapel_bind'],
+            ['code' => 'BIG', 'name' => 'Bahasa Inggris', 'ml' => 'mapel_bing'],
+            ['code' => 'PAI', 'name' => 'Pendidikan Agama Islam', 'ml' => 'mapel_pai'],
+            ['code' => 'PKN', 'name' => 'Pendidikan Pancasila', 'ml' => 'mapel_pkn'],
+            ['code' => 'IPS', 'name' => 'Ilmu Pengetahuan Sosial', 'ml' => 'mapel_ips'],
+            ['code' => 'PJOK', 'name' => 'Pendidikan Jasmani', 'ml' => 'mapel_pjok'],
+            ['code' => 'INF', 'name' => 'Informatika', 'ml' => 'mapel_inf'],
+            ['code' => 'SBD', 'name' => 'Seni Budaya', 'ml' => 'mapel_seni'],
+            ['code' => 'BJW', 'name' => 'Bahasa Jawa', 'ml' => 'mapel_bjawa'],
+            ['code' => 'BAR', 'name' => 'Bahasa Arab', 'ml' => 'mapel_barab'],
+            ['code' => 'NU', 'name' => 'Ke-NU-an', 'ml' => 'mapel_nu'],
         ])->mapWithKeys(function ($item) use ($school) {
-            $subject = Subject::firstOrCreate(['school_id' => $school->id, 'code' => $item['code']], ['name' => $item['name']]);
+            $subject = Subject::updateOrCreate(['school_id' => $school->id, 'code' => $item['code']], ['name' => $item['name'], 'ml_feature' => $item['ml']]);
             return [$item['code'] => $subject];
         });
 
@@ -84,6 +95,11 @@ class DatabaseSeeder extends Seeder
             'BIN' => [84, 86, 79, 81, 78, 90, 82, 93],
             'BIG' => [81, 83, 75, 77, 73, 87, 79, 92],
         ];
+        // Remaining subjects of the pilot school's curriculum: each student's base level plus a subject offset.
+        $base = [78, 84, 76, 75, 74, 87, 81, 92];
+        foreach (['PAI' => 3, 'PKN' => 2, 'IPS' => 1, 'PJOK' => 4, 'INF' => 0, 'SBD' => 2, 'BJW' => -1, 'BAR' => -2, 'NU' => 3] as $code => $offset) {
+            $subjectScores[$code] = array_map(fn ($value) => $value + $offset, $base);
+        }
 
         Grade::where('school_id', $school->id)->where('title', 'PR Persamaan Linear')->delete();
 
@@ -196,6 +212,7 @@ class DatabaseSeeder extends Seeder
         foreach ($subjects as $subject) {
             app(RiskService::class)->refreshClass($school->id, $classroom->id, $subject->id);
         }
+        Material::where('school_id', $school->id)->get()->each(fn (Material $material) => app(MaterialIndexer::class)->index($material));
         $this->call(MachineLearningSeeder::class);
     }
 }

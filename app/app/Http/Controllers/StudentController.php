@@ -6,6 +6,10 @@ use App\Models\Assignment;
 use App\Models\Exercise;
 use App\Models\Grade;
 use App\Models\Material;
+use App\Models\ModelPrediction;
+use App\Models\Subject;
+use App\Services\QuestionGenerator;
+use Illuminate\Validation\Rule;
 use App\Models\RiskPrediction;
 use App\Models\Submission;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +26,8 @@ class StudentController extends Controller
             'latestGrades' => Grade::with(['subject', 'assessmentType'])->where('student_id', $student->id)->latest('assessed_at')->take(5)->get(),
             'risks' => RiskPrediction::with('subject')->where('student_id', $student->id)->whereIn('status', ['at_risk', 'monitor'])->get(),
             'exerciseCount' => Exercise::where('student_id', $student->id)->whereNull('completed_at')->count(),
+            'prediction' => ModelPrediction::where('student_id', $student->id)->where('flagged', true)->first(),
+            'notifications' => $student->unreadNotifications()->take(5)->get(),
         ]);
     }
 
@@ -94,9 +100,35 @@ class StudentController extends Controller
 
     public function exercises(Request $request): View
     {
+        $student = $request->user();
         return view('student.exercises', [
-            'exercises' => Exercise::with('subject')->where('student_id', $request->user()->id)->latest()->get(),
+            'exercises' => Exercise::with(['subject', 'material'])->where('student_id', $student->id)
+                ->orderByRaw('completed_at IS NOT NULL')->latest()->get(),
+            'subjects' => Subject::whereIn('id', Material::where('classroom_id', $student->classroom_id)->whereNotNull('published_at')
+                ->select('subject_id'))->orderBy('name')->get(),
+            'prediction' => ModelPrediction::where('student_id', $student->id)->first(),
         ]);
+    }
+
+    /** Personal practice from AI: questions drafted from the class material of the chosen subject, not graded. */
+    public function generateExercises(Request $request, QuestionGenerator $generator): RedirectResponse
+    {
+        $student = $request->user();
+        $data = $request->validate(['subject_id' => ['required', Rule::exists('subjects', 'id')->where('school_id', $student->school_id)]]);
+        $material = Material::where('classroom_id', $student->classroom_id)->where('subject_id', $data['subject_id'])
+            ->whereNotNull('published_at')->inRandomOrder()->first();
+        if (! $material) {
+            return back()->with('warning', 'Belum ada materi untuk mata pelajaran ini.');
+        }
+        $draft = $generator->draft($material, 3);
+        foreach ($draft['questions'] as $i => $item) {
+            Exercise::create([
+                'school_id' => $student->school_id, 'student_id' => $student->id, 'subject_id' => $material->subject_id,
+                'material_id' => $material->id, 'source' => 'ai-siswa', 'title' => 'Latihan '.$material->title.' '.($i + 1),
+                'question' => $item['question'], 'expected_answer' => $item['answer'],
+            ]);
+        }
+        return back()->with('success', count($draft['questions']).' latihan baru dibuat dari materi '.$material->title.'.');
     }
 
     public function submitExercise(Request $request, Exercise $exercise): RedirectResponse

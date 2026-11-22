@@ -7,6 +7,9 @@
 @if($risk)
 <div class="analysis-alert {{ $risk->status==='at_risk'?'warning':'info' }}"><div class="alert-icon">!</div><div><h2>{{ $risk->status==='at_risk'?'Berisiko masuk 25% nilai terendah':'Perlu dipantau' }}</h2><p>{{ $risk->factors }}</p></div><span class="badge {{ $risk->status==='at_risk'?'amber':'blue' }}">{{ $risk->subject->name }}</span></div>
 @endif
+@if($prediction)
+<div class="analysis-alert {{ $prediction->flagged?'warning':'info' }}"><div class="alert-icon">{{ number_format($prediction->probability*100,0) }}%</div><div><h2>Prediksi model: {{ $prediction->status }}</h2><p>{{ $prediction->recommendation }} Probabilitas berisiko {{ number_format($prediction->probability,2,',','.') }}, dihitung {{ $prediction->calculated_at->translatedFormat('d M Y H:i') }} dengan {{ $prediction->model_name }}.</p></div><span class="badge {{ $prediction->flagged?'amber':'green' }}">{{ $prediction->flagged?'Ditandai':'Tidak ditandai' }}</span></div>
+@endif
 
 <div class="grid detail-grid">
     @include('partials.score-trend',['trend'=>$trend,'title'=>'Perkembangan nilai '.($focusSubject?->name ?? ''),'subtitle'=>$student->name.' dibandingkan rata-rata kelas '.$student->classroom->name,'primaryLabel'=>$student->name])

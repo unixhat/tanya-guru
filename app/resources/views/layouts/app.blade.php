@@ -17,6 +17,7 @@
                 <a class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">@include('partials.icon',['name'=>'home']) Dashboard</a>
                 <a class="{{ request()->routeIs('admin.users*') ? 'active' : '' }}" href="{{ route('admin.users') }}">@include('partials.icon',['name'=>'users']) Pengguna</a>
                 <a class="{{ request()->routeIs('admin.settings*') ? 'active' : '' }}" href="{{ route('admin.settings') }}">@include('partials.icon',['name'=>'settings']) Data Sekolah</a>
+                <a class="{{ request()->routeIs('admin.reports*') ? 'active' : '' }}" href="{{ route('admin.reports') }}">@include('partials.icon',['name'=>'chart']) Laporan Nilai</a>
             @elseif(auth()->user()->hasRole('teacher'))
                 <a class="{{ request()->routeIs('teacher.dashboard') ? 'active' : '' }}" href="{{ route('teacher.dashboard') }}">@include('partials.icon',['name'=>'home']) Dashboard</a>
                 <a class="{{ request()->routeIs('ai.*') ? 'active' : '' }}" href="{{ route('ai.index') }}">@include('partials.icon',['name'=>'chat']) Tanya AI</a>
@@ -26,6 +27,7 @@
                 <a class="{{ request()->routeIs('teacher.grades*') ? 'active' : '' }}" href="{{ route('teacher.grades') }}">@include('partials.icon',['name'=>'chart']) Input Nilai</a>
                 <a class="{{ request()->routeIs('teacher.assignments*') ? 'active' : '' }}" href="{{ route('teacher.assignments') }}">@include('partials.icon',['name'=>'task']) Tugas</a>
                 <a class="{{ request()->routeIs('teacher.materials*') ? 'active' : '' }}" href="{{ route('teacher.materials') }}">@include('partials.icon',['name'=>'book']) Materi</a>
+                <a class="{{ request()->routeIs('teacher.questions*') ? 'active' : '' }}" href="{{ route('teacher.questions') }}">@include('partials.icon',['name'=>'spark']) Soal AI</a>
             @else
                 <a class="{{ request()->routeIs('student.dashboard') ? 'active' : '' }}" href="{{ route('student.dashboard') }}">@include('partials.icon',['name'=>'home']) Beranda</a>
                 <a class="{{ request()->routeIs('ai.*') ? 'active' : '' }}" href="{{ route('ai.index') }}">@include('partials.icon',['name'=>'chat']) Tanya AI</a>

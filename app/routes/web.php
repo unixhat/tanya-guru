@@ -4,6 +4,8 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AiController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FileController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\TeacherController;
 use Illuminate\Support\Facades\Route;
@@ -23,6 +25,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/users', [AdminController::class, 'users'])->name('users');
         Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
         Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
+        Route::get('/users/{user}/edit', [AdminController::class, 'editUser'])->name('users.edit');
+        Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('users.update');
+        Route::post('/teaching', [AdminController::class, 'storeTeaching'])->name('teaching.store');
+        Route::delete('/teaching/{id}', [AdminController::class, 'destroyTeaching'])->whereNumber('id')->name('teaching.destroy');
+        Route::get('/reports', [AdminController::class, 'reports'])->name('reports');
+        Route::get('/reports/{classroom}/excel', [AdminController::class, 'reportExcel'])->name('reports.excel');
+        Route::get('/reports/{classroom}/pdf', [AdminController::class, 'reportPdf'])->name('reports.pdf');
         Route::get('/settings', [AdminController::class, 'settings'])->name('settings');
         Route::post('/classrooms', [AdminController::class, 'storeClassroom'])->name('classrooms.store');
         Route::post('/subjects', [AdminController::class, 'storeSubject'])->name('subjects.store');
@@ -38,9 +47,17 @@ Route::middleware('auth')->group(function () {
         Route::get('/materials', [TeacherController::class, 'materials'])->name('materials');
         Route::post('/materials', [TeacherController::class, 'storeMaterial'])->name('materials.store');
         Route::delete('/materials/{material}', [TeacherController::class, 'destroyMaterial'])->name('materials.destroy');
+        Route::get('/materials/{material}/edit', [TeacherController::class, 'editMaterial'])->name('materials.edit');
+        Route::put('/materials/{material}', [TeacherController::class, 'updateMaterial'])->name('materials.update');
         Route::get('/assignments', [TeacherController::class, 'assignments'])->name('assignments');
         Route::post('/assignments', [TeacherController::class, 'storeAssignment'])->name('assignments.store');
         Route::delete('/assignments/{assignment}', [TeacherController::class, 'destroyAssignment'])->name('assignments.destroy');
+        Route::get('/assignments/{assignment}/edit', [TeacherController::class, 'editAssignment'])->name('assignments.edit');
+        Route::put('/assignments/{assignment}', [TeacherController::class, 'updateAssignment'])->name('assignments.update');
+        Route::get('/questions', [TeacherController::class, 'questions'])->name('questions');
+        Route::post('/questions/generate', [TeacherController::class, 'generateQuestions'])->middleware('throttle:10,1')->name('questions.generate');
+        Route::post('/questions/send', [TeacherController::class, 'sendQuestions'])->name('questions.send');
+        Route::post('/predictions/run', [TeacherController::class, 'runPredictions'])->middleware('throttle:4,1')->name('predictions.run');
         Route::post('/submissions/{submission}/grade', [TeacherController::class, 'gradeSubmission'])->name('submissions.grade');
         Route::get('/students', [TeacherController::class, 'students'])->name('students');
         Route::get('/students/{student}', [TeacherController::class, 'student'])->name('students.show');
@@ -55,10 +72,16 @@ Route::middleware('auth')->group(function () {
         Route::get('/grades', [StudentController::class, 'grades'])->name('grades');
         Route::get('/exercises', [StudentController::class, 'exercises'])->name('exercises');
         Route::post('/exercises/{exercise}', [StudentController::class, 'submitExercise'])->name('exercises.submit');
+        Route::post('/exercises-generate', [StudentController::class, 'generateExercises'])->middleware('throttle:5,1')->name('exercises.generate');
     });
 
     Route::middleware('role:teacher,student')->group(function () {
         Route::get('/ai', [AiController::class, 'index'])->name('ai.index');
         Route::post('/ai', [AiController::class, 'ask'])->middleware('throttle:20,1')->name('ai.ask');
+        Route::get('/files/materials/{material}', [FileController::class, 'material'])->name('files.material');
+        Route::get('/files/assignments/{assignment}', [FileController::class, 'attachment'])->name('files.attachment');
     });
+
+    Route::get('/notifications/{id}', [NotificationController::class, 'read'])->name('notifications.read');
+    Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
 });
