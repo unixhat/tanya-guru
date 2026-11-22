@@ -62,7 +62,7 @@ class ModelPredictionService
                     'status' => $flagged ? 'Berisiko (kuota 25% per tingkat)' : $detail['status'],
                     'needs_review' => (bool) $detail['perlu_tinjauan_manual'],
                     'lowest_subjects' => $detail['mapel_terendah'],
-                    'recommendation' => $detail['rekomendasi'],
+                    'recommendation' => $flagged ? $this->quotaAdvice((float) $row['probabilitas_berisiko'], $detail) : $detail['rekomendasi'],
                     'features' => $item,
                     'model_name' => $modelName,
                     'calculated_at' => now(),
@@ -129,6 +129,18 @@ class ModelPredictionService
     private function filled(array $item): int
     {
         return count(array_filter(array_keys($item), fn ($k) => str_starts_with($k, 'mapel_')));
+    }
+
+    /** Advice for a student flagged by the 25% quota; the API's own advice is written for the 0.20 threshold. */
+    private function quotaAdvice(float $probability, array $detail): string
+    {
+        $focus = implode(', ', $detail['mapel_terendah']);
+        $text = "Termasuk 25% siswa dengan probabilitas tertinggi di tingkatnya, sehingga ditandai untuk pendampingan; fokus mapel {$focus}.";
+        if ($probability < 0.2) {
+            $text .= ' Probabilitasnya masih di bawah ambang 0,20, jadi wali kelas meninjau dulu sebelum pendampingan dimulai.';
+        }
+
+        return $text;
     }
 
     private function notify(User $student, array $lowest): int
