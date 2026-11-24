@@ -1,10 +1,11 @@
 @extends('layouts.app')
 @section('title','Dashboard Guru · TanyaGuru')
-@section('page-title','Dashboard Kelas 8B')
-@section('page-subtitle',auth()->user()->school->name.' · '.auth()->user()->subject->name)
+@section('page-title',$noClass ? 'Dashboard Guru' : 'Dashboard Kelas '.$classNames)
+@section('page-subtitle',auth()->user()->school->name.(auth()->user()->subject ? ' · '.auth()->user()->subject->name : ''))
 @section('top-actions')<form method="post" action="{{ route('teacher.predictions.run') }}">@csrf<button class="btn outline">Hitung prediksi model</button></form><a class="btn primary" href="{{ route('teacher.grades') }}">+ Input nilai</a>@endsection
 @section('content')
 @include('partials.notifications')
+@if($noClass)<div class="alert warning">{{ \App\Http\Controllers\TeacherController::NO_CLASS }}</div>@endif
 <div class="grid four stats">
     <div class="card stat"><div class="label">Jumlah siswa</div><div class="value">{{ $studentCount }}</div><div class="hint">Kelas yang diajar</div></div>
     <div class="card stat"><div class="label">Rata-rata terbaru</div><div class="value">{{ $scoreTrend->last()?number_format($scoreTrend->last()['average'],1,',','.'):'–' }}</div><div class="hint">{{ $scoreTrend->last()['title'] ?? 'Belum ada nilai' }}</div></div>
@@ -23,7 +24,7 @@
 </div>
 
 <div class="grid two lower-grid">
-<section class="card panel"><div class="section-head"><div><h2>Rata-rata nilai per penilaian</h2><p>{{ auth()->user()->subject->name }} kelas 8B.</p></div></div><div class="mini-bars">@foreach($scoreTrend as $row)<div class="mini-bar"><small>{{ $row['title'] }}</small><div><span style="width:{{ $row['average'] }}%" class="{{ $loop->last?'amber-bar':'' }}"></span></div><strong>{{ number_format($row['average'],1,',','.') }}</strong></div>@endforeach</div></section>
+<section class="card panel"><div class="section-head"><div><h2>Rata-rata nilai per penilaian</h2><p>{{ auth()->user()->subject?->name ?? 'Mata pelajaran utama' }} kelas {{ $classNames ?: '-' }}.</p></div></div><div class="mini-bars">@foreach($scoreTrend as $row)<div class="mini-bar"><small>{{ $row['title'] }}</small><div><span style="width:{{ $row['average'] }}%" class="{{ $loop->last?'amber-bar':'' }}"></span></div><strong>{{ number_format($row['average'],1,',','.') }}</strong></div>@endforeach</div></section>
 <section class="card panel"><div class="section-head"><div><h2>Tugas aktif</h2><p>Pengumpulan dari kelas yang diajar.</p></div><a class="btn secondary sm" href="{{ route('teacher.assignments') }}">Kelola</a></div>@forelse($recentAssignments as $assignment)<div class="list-item"><div class="list-icon">{{ $assignment->subject->code }}</div><div class="list-main"><strong>{{ $assignment->title }}</strong><small>{{ $assignment->classroom->name }} · {{ $assignment->submissions_count }} jawaban</small></div><span class="badge blue">{{ $assignment->due_at->diffForHumans() }}</span></div>@empty<div class="empty">Belum ada tugas.</div>@endforelse</section>
 </div>
 @endsection

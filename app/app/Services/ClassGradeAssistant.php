@@ -28,8 +28,8 @@ class ClassGradeAssistant
     /** @return array{answer: string, provider: string, note: string, subject_id: int} */
     public function answer(User $teacher, int $subjectId, string $question): array
     {
-        $classIds = DB::table('teaching_assignments')->where('teacher_id', $teacher->id)->pluck('classroom_id')->all()
-            ?: Classroom::where('school_id', $teacher->school_id)->pluck('id')->all();
+        // Only the classes assigned to this teacher; without an assignment there is no class data to answer from.
+        $classIds = DB::table('teaching_assignments')->where('teacher_id', $teacher->id)->pluck('classroom_id')->all();
         $subject = Subject::where('school_id', $teacher->school_id)->findOrFail($subjectId);
         $grades = Grade::with(['student.classroom', 'assessmentType'])
             ->where('school_id', $teacher->school_id)
@@ -39,6 +39,10 @@ class ClassGradeAssistant
             ->get();
         $classes = Classroom::whereIn('id', $classIds)->orderBy('name')->pluck('name')->implode(', ');
         $note = "Data nilai kelas {$classes} · {$subject->name}";
+        if ($classIds === []) {
+            return ['answer' => 'Anda belum ditetapkan sebagai guru pengampu kelas mana pun, jadi belum ada data nilai yang dapat dibaca.',
+                'provider' => 'none', 'note' => 'Belum ada kelas yang diampu', 'subject_id' => $subject->id];
+        }
 
         if ($grades->isEmpty()) {
             return ['answer' => "Belum ada nilai {$subject->name} untuk kelas {$classes}.", 'provider' => 'none',

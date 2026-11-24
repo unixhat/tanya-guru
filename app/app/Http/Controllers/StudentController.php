@@ -8,6 +8,7 @@ use App\Models\Grade;
 use App\Models\Material;
 use App\Models\ModelPrediction;
 use App\Models\Subject;
+use App\Services\ModelPredictionService;
 use App\Services\QuestionGenerator;
 use Illuminate\Validation\Rule;
 use App\Models\RiskPrediction;
@@ -26,7 +27,9 @@ class StudentController extends Controller
             'latestGrades' => Grade::with(['subject', 'assessmentType'])->where('student_id', $student->id)->latest('assessed_at')->take(5)->get(),
             'risks' => RiskPrediction::with('subject')->where('student_id', $student->id)->whereIn('status', ['at_risk', 'monitor'])->get(),
             'exerciseCount' => Exercise::where('student_id', $student->id)->whereNull('completed_at')->count(),
-            'prediction' => ModelPrediction::where('student_id', $student->id)->where('flagged', true)->first(),
+            // A student flagged by the quota below the model threshold is reviewed by the teacher before being told.
+            'prediction' => ModelPrediction::where('student_id', $student->id)->where('flagged', true)
+                ->where('probability', '>=', ModelPredictionService::THRESHOLD)->first(),
             'notifications' => $student->unreadNotifications()->take(5)->get(),
         ]);
     }
@@ -53,6 +56,14 @@ class StudentController extends Controller
         $student = $request->user();
         abort_unless($assignment->school_id === $student->school_id && $assignment->classroom_id === $student->classroom_id && $assignment->status === 'published', 403);
         $data = $request->validate(['answer' => ['required', 'string', 'max:20000']]);
+        // After the deadline, or once the teacher has graded the answer, the submission is locked.
+        if ($assignment->due_at->isPast()) {
+            return back()->withErrors(['answer' => 'Tenggat tugas sudah lewat; jawaban tidak dapat dikirim lagi.']);
+        }
+        $existing = Submission::where('assignment_id', $assignment->id)->where('student_id', $student->id)->first();
+        if ($existing && $existing->score !== null) {
+            return back()->withErrors(['answer' => 'Jawaban sudah dinilai guru dan tidak dapat diubah.']);
+        }
         Submission::updateOrCreate(
             ['assignment_id' => $assignment->id, 'student_id' => $student->id],
             ['answer' => $data['answer'], 'submitted_at' => now(), 'score' => null, 'feedback' => null],
@@ -106,7 +117,8 @@ class StudentController extends Controller
                 ->orderByRaw('completed_at IS NOT NULL')->latest()->get(),
             'subjects' => Subject::whereIn('id', Material::where('classroom_id', $student->classroom_id)->whereNotNull('published_at')
                 ->select('subject_id'))->orderBy('name')->get(),
-            'prediction' => ModelPrediction::where('student_id', $student->id)->first(),
+            'prediction' => ModelPrediction::where('student_id', $student->id)
+                ->where('probability', '>=', ModelPredictionService::THRESHOLD)->first(),
         ]);
     }
 
@@ -135,14 +147,32 @@ class StudentController extends Controller
     {
         abort_unless($exercise->student_id === $request->user()->id, 403);
         $data = $request->validate(['answer' => ['required', 'string', 'max:2000']]);
-        $expected = mb_strtolower(trim(preg_replace('/\s+/', ' ', $exercise->expected_answer)));
-        $actual = mb_strtolower(trim(preg_replace('/\s+/', ' ', $data['answer'])));
-        $correct = $actual === $expected || str_contains($actual, $expected);
+        $correct = self::answerMatches($data['answer'], (string) $exercise->expected_answer);
         $exercise->update([
             'submitted_answer' => $data['answer'],
             'feedback' => $correct ? 'Benar. Langkah dan hasilmu sudah tepat.' : 'Belum tepat. Baca kembali materi terkait lalu coba lagi.',
             'completed_at' => $correct ? now() : null,
         ]);
         return back()->with($correct ? 'success' : 'warning', $exercise->feedback);
+    }
+
+    /**
+     * Short-answer check: equal after normalising case, spaces and trailing punctuation, or the key appears as whole
+     * words in a short answer. A long answer that merely contains the key somewhere does not count.
+     */
+    public static function answerMatches(string $answer, string $key): bool
+    {
+        $norm = fn (string $text) => trim(preg_replace('/\s+/u', ' ', mb_strtolower(trim($text, " \t\n\r.,;:!?\"'"))));
+        $actual = $norm($answer);
+        $expected = $norm($key);
+        if ($expected === '') {
+            return false;
+        }
+        if ($actual === $expected) {
+            return true;
+        }
+
+        return mb_strlen($actual) <= mb_strlen($expected) + 30
+            && preg_match('/(?<![\p{L}\p{N}])'.preg_quote($expected, '/').'(?![\p{L}\p{N}])/u', $actual) === 1;
     }
 }

@@ -40,6 +40,11 @@ class User extends Authenticatable
         return $this->hasMany(Grade::class, 'student_id');
     }
 
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(Submission::class, 'student_id');
+    }
+
     public function hasRole(string $role): bool
     {
         return $this->role === $role;

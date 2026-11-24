@@ -34,8 +34,14 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports/{classroom}/pdf', [AdminController::class, 'reportPdf'])->name('reports.pdf');
         Route::get('/settings', [AdminController::class, 'settings'])->name('settings');
         Route::post('/classrooms', [AdminController::class, 'storeClassroom'])->name('classrooms.store');
+        Route::put('/classrooms/{classroom}', [AdminController::class, 'updateClassroom'])->name('classrooms.update');
+        Route::delete('/classrooms/{classroom}', [AdminController::class, 'destroyClassroom'])->name('classrooms.destroy');
         Route::post('/subjects', [AdminController::class, 'storeSubject'])->name('subjects.store');
+        Route::put('/subjects/{subject}', [AdminController::class, 'updateSubject'])->name('subjects.update');
+        Route::delete('/subjects/{subject}', [AdminController::class, 'destroySubject'])->name('subjects.destroy');
         Route::post('/assessment-types', [AdminController::class, 'storeAssessmentType'])->name('assessment-types.store');
+        Route::put('/assessment-types/{assessmentType}', [AdminController::class, 'updateAssessmentType'])->name('assessment-types.update');
+        Route::delete('/assessment-types/{assessmentType}', [AdminController::class, 'destroyAssessmentType'])->name('assessment-types.destroy');
     });
 
     Route::middleware('role:teacher')->prefix('teacher')->name('teacher.')->group(function () {

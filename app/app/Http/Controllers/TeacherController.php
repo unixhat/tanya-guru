@@ -31,6 +31,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TeacherController extends Controller
 {
+    public const NO_CLASS = 'Anda belum ditetapkan sebagai guru pengampu kelas mana pun. Minta admin menetapkannya di menu Data Sekolah.';
+
     public function dashboard(Request $request): View
     {
         $teacher = $request->user();
@@ -41,11 +43,8 @@ class TeacherController extends Controller
             ->where('subject_id', $teacher->subject_id)
             ->get()
             ->groupBy('title')
-            ->map(fn ($rows, $title) => ['title' => $title, 'average' => round($rows->avg('score'), 1)])
-            ->sortBy(function ($row) {
-                $position = array_search($row['title'], ['Harian 1', 'Tugas 1', 'Keterampilan 1', 'Harian 2']);
-                return $position === false ? 99 : $position;
-            })
+            ->map(fn ($rows, $title) => ['title' => $title, 'average' => round($rows->avg('score'), 1), 'first' => $rows->min('assessed_at')])
+            ->sortBy('first')   // in the order the assessments were held
             ->values();
         $atRisk = RiskPrediction::with(['student.classroom', 'subject'])
             ->whereIn('student_id', $studentIds)
@@ -66,12 +65,17 @@ class TeacherController extends Controller
             'predictions' => ModelPrediction::with('student.classroom')->whereIn('student_id', $studentIds)->where('flagged', true)
                 ->orderByDesc('probability')->get(),
             'notifications' => $teacher->unreadNotifications()->take(5)->get(),
+            'noClass' => $classIds === [],
+            'classNames' => Classroom::whereIn('id', $classIds)->orderBy('name')->pluck('name')->implode(', '),
         ]);
     }
 
-    public function grades(Request $request): View
+    public function grades(Request $request): View|RedirectResponse
     {
         $teacher = $request->user();
+        if ($this->classIds($teacher) === []) {
+            return redirect()->route('teacher.dashboard')->with('warning', self::NO_CLASS);
+        }
         $context = $this->context($request, $teacher);
         return view('teacher.grades', $context + [
             'students' => User::where('school_id', $teacher->school_id)->where('classroom_id', $context['classroom']->id)->where('role', 'student')->orderBy('name')->get(),
@@ -465,8 +469,10 @@ class TeacherController extends Controller
 
     private function classIds(User $teacher): array
     {
-        $ids = DB::table('teaching_assignments')->where('teacher_id', $teacher->id)->pluck('classroom_id')->map(fn ($id) => (int) $id)->all();
-        return $ids ?: Classroom::where('school_id', $teacher->school_id)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        // Only the classes the admin assigned to this teacher; a teacher without an assignment sees no class (NF-03).
+        return DB::table('teaching_assignments')->join('classrooms', 'classrooms.id', '=', 'teaching_assignments.classroom_id')
+            ->where('teaching_assignments.teacher_id', $teacher->id)->where('classrooms.school_id', $teacher->school_id)
+            ->distinct()->pluck('teaching_assignments.classroom_id')->map(fn ($id) => (int) $id)->all();
     }
 
     private function context(Request $request, User $teacher): array

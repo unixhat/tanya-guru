@@ -136,10 +136,17 @@ class TanyaGuruTest extends TestCase
         $this->actingAs($teacher)->post(route('teacher.grades.store'), $payload)->assertSessionHasErrors('scores.'.$student->id);
     }
 
+    /** A student of the assignment's class who has not answered it yet. */
+    private function unansweredStudent(Assignment $assignment): User
+    {
+        return User::where('role', 'student')->where('classroom_id', $assignment->classroom_id)
+            ->whereDoesntHave('submissions', fn ($q) => $q->where('assignment_id', $assignment->id))->orderBy('id')->firstOrFail();
+    }
+
     public function test_student_can_submit_only_an_assignment_for_their_class(): void
     {
-        $student = User::where('username', 'rizki')->firstOrFail();
         $assignment = Assignment::firstOrFail();
+        $student = $this->unansweredStudent($assignment);
         $this->actingAs($student)->post(route('student.assignments.submit', $assignment), ['answer' => '2x = 12 sehingga x = 6'])
             ->assertSessionHas('success');
         $this->assertDatabaseHas('submissions', ['student_id' => $student->id, 'assignment_id' => $assignment->id]);
@@ -459,5 +466,143 @@ class TanyaGuruTest extends TestCase
         foreach (['student.dashboard', 'student.materials', 'student.assignments', 'student.grades', 'student.exercises', 'ai.index'] as $route) {
             $this->actingAs($student)->get(route($route))->assertOk();
         }
+    }
+
+    public function test_submission_is_locked_after_the_deadline_and_after_grading(): void
+    {
+        $assignment = Assignment::firstOrFail();
+        $graded = \App\Models\Submission::where('assignment_id', $assignment->id)->whereNotNull('score')->first();
+        if ($graded) {   // the demo data already holds a graded answer: it must survive a resubmission
+            $this->actingAs($graded->student)->post(route('student.assignments.submit', $assignment), ['answer' => 'timpa'])->assertSessionHasErrors('answer');
+            $this->assertSame((float) $graded->score, (float) $graded->fresh()->score);
+        }
+        $student = $this->unansweredStudent($assignment);
+        $this->actingAs($student)->post(route('student.assignments.submit', $assignment), ['answer' => 'x = 6'])->assertSessionHas('success');
+        $submission = \App\Models\Submission::where('student_id', $student->id)->where('assignment_id', $assignment->id)->firstOrFail();
+        $submission->update(['score' => 88, 'feedback' => 'Bagus']);
+
+        $this->actingAs($student)->post(route('student.assignments.submit', $assignment), ['answer' => 'jawaban baru'])->assertSessionHasErrors('answer');
+        $this->assertSame(88.0, (float) $submission->fresh()->score);
+        $this->assertSame('x = 6', $submission->fresh()->answer);
+
+        $assignment->update(['due_at' => now()->subHour()]);
+        $other = $this->unansweredStudent($assignment);
+        $this->actingAs($other)->post(route('student.assignments.submit', $assignment), ['answer' => 'terlambat'])->assertSessionHasErrors('answer');
+        $this->assertDatabaseMissing('submissions', ['student_id' => $other->id, 'assignment_id' => $assignment->id]);
+    }
+
+    public function test_account_with_learning_data_is_not_deleted(): void
+    {
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $teacher = User::where('username', 'guru.matematika')->firstOrFail();
+        $grades = \App\Models\Grade::where('teacher_id', $teacher->id)->count();
+        $this->assertGreaterThan(0, $grades);
+
+        $this->actingAs($admin)->delete(route('admin.users.destroy', $teacher))->assertSessionHas('warning');
+        $this->assertDatabaseHas('users', ['id' => $teacher->id]);
+        $this->assertSame($grades, \App\Models\Grade::where('teacher_id', $teacher->id)->count());
+
+        $fresh = User::create(['school_id' => $admin->school_id, 'name' => 'Guru Baru', 'username' => 'guru.baru',
+            'email' => 'guru.baru@demo.tanya.guru', 'password' => 'Rahasia!2026x', 'role' => 'teacher', 'active' => true]);
+        $this->actingAs($admin)->delete(route('admin.users.destroy', $fresh))->assertSessionHas('success');
+        $this->assertDatabaseMissing('users', ['id' => $fresh->id]);
+    }
+
+    public function test_admin_edits_and_deletes_master_data_only_when_unused(): void
+    {
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $used = Classroom::firstOrFail();
+        $this->actingAs($admin)->put(route('admin.classrooms.update', $used), ['name' => '8B Unggulan', 'grade_level' => 8])->assertSessionHas('success');
+        $this->assertDatabaseHas('classrooms', ['id' => $used->id, 'name' => '8B Unggulan']);
+        $this->actingAs($admin)->delete(route('admin.classrooms.destroy', $used))->assertSessionHas('warning');
+        $this->assertDatabaseHas('classrooms', ['id' => $used->id]);
+
+        $empty = Classroom::create(['school_id' => $admin->school_id, 'name' => '9Z', 'grade_level' => 9]);
+        $this->actingAs($admin)->delete(route('admin.classrooms.destroy', $empty))->assertSessionHas('success');
+        $this->assertDatabaseMissing('classrooms', ['id' => $empty->id]);
+
+        $mtk = Subject::where('code', 'MTK')->firstOrFail();
+        $this->actingAs($admin)->put(route('admin.subjects.update', $mtk), ['name' => 'Matematika Wajib', 'code' => 'MTK'])->assertSessionHas('success');
+        $this->actingAs($admin)->put(route('admin.subjects.update', $mtk), ['name' => 'Matematika', 'code' => 'IPA'])->assertSessionHasErrors('code');
+        $this->actingAs($admin)->delete(route('admin.subjects.destroy', $mtk))->assertSessionHas('warning');
+        $this->assertDatabaseHas('subjects', ['id' => $mtk->id, 'name' => 'Matematika Wajib']);
+        $this->actingAs($admin)->post(route('admin.subjects.store'), ['name' => 'Duplikat', 'code' => 'MTK'])->assertSessionHasErrors('code');
+
+        $type = AssessmentType::where('name', 'Harian')->firstOrFail();
+        $this->actingAs($admin)->put(route('admin.assessment-types.update', $type), ['name' => 'Harian', 'weight' => 25])->assertSessionHas('success');
+        $this->assertSame(25.0, (float) $type->fresh()->weight);
+        $this->actingAs($admin)->delete(route('admin.assessment-types.destroy', $type))->assertSessionHas('warning');
+        $spare = AssessmentType::create(['school_id' => $admin->school_id, 'name' => 'Proyek', 'weight' => 0]);
+        $this->actingAs($admin)->delete(route('admin.assessment-types.destroy', $spare))->assertSessionHas('success');
+
+        $teacher = User::where('username', 'guru.matematika')->firstOrFail();
+        $this->actingAs($teacher)->put(route('admin.classrooms.update', $used), ['name' => 'X', 'grade_level' => 8])->assertForbidden();
+    }
+
+    public function test_teacher_without_a_teaching_assignment_sees_no_class(): void
+    {
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $teacher = User::create(['school_id' => $admin->school_id, 'name' => 'Guru Baru', 'username' => 'guru.baru',
+            'email' => 'guru.baru@demo.tanya.guru', 'password' => 'Rahasia!2026x', 'role' => 'teacher', 'active' => true]);
+
+        $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->assertSee('belum ditetapkan sebagai guru pengampu')
+            ->assertDontSee('Rizki Ananda');
+        $this->actingAs($teacher)->get(route('teacher.grades'))->assertRedirect(route('teacher.dashboard'));
+        $this->actingAs($teacher)->get(route('teacher.students'))->assertOk()->assertDontSee('Rizki Ananda');
+        $this->actingAs($teacher)->get(route('teacher.students.show', User::where('username', 'rizki')->firstOrFail()))->assertForbidden();
+
+        $mtk = Subject::where('code', 'MTK')->firstOrFail();
+        $this->actingAs($teacher)->post(route('ai.ask'), ['subject_id' => $mtk->id, 'mode' => 'nilai', 'question' => 'Siapa yang nilainya turun?']);
+        $answer = \App\Models\AiMessage::latest('id')->firstOrFail()->answer;
+        $this->assertStringContainsString('belum ditetapkan', $answer);
+        $this->assertStringNotContainsString('Rizki', $answer);
+    }
+
+    public function test_student_below_threshold_is_not_told_before_review(): void
+    {
+        config(['services.ml.url' => 'http://ml.test']);
+        Http::fake([
+            'ml.test/health' => Http::response(['status' => 'ok', 'model' => 'Tuned SVC (RBF)']),
+            'ml.test/predict_batch' => fn (HttpRequest $request) => Http::response(['hasil' => collect($request->data())
+                ->map(fn ($item, $i) => ['urutan' => $i, 'probabilitas_berisiko' => $item['kuartil_bawah_t'] ? 0.12 : 0.05,
+                    'ditandai' => $item['kuartil_bawah_t']])->all()]),
+            'ml.test/predict' => Http::response(['status' => 'Aman', 'perlu_tinjauan_manual' => true, 'ambang' => 0.2,
+                'rekomendasi' => 'Pemantauan rutin.', 'mapel_terendah' => ['Matematika', 'B. Arab', 'B. Jawa']]),
+        ]);
+        $teacher = User::where('username', 'guru.matematika')->firstOrFail();
+        $this->actingAs($teacher)->post(route('teacher.predictions.run'))->assertSessionHas('success');
+
+        $flagged = ModelPrediction::where('flagged', true)->first()->student;
+        $this->assertSame(0, $flagged->unreadNotifications()->count());
+        $this->assertSame(2, $teacher->unreadNotifications()->count());
+        $this->assertStringContainsString('tinjau dulu', $teacher->unreadNotifications()->first()->data['body'] ?? json_encode($teacher->unreadNotifications()->first()->data));
+        $this->actingAs($flagged)->get(route('student.dashboard'))->assertDontSee('Peringatan dini: perlu pendampingan');
+    }
+
+    public function test_daily_backup_leaves_out_password_hashes(): void
+    {
+        Storage::fake('local');
+        $this->artisan('tanya:backup')->assertSuccessful();
+        $file = 'backups/tanya-'.now()->format('Y-m-d').'.json';
+        Storage::disk('local')->assertExists($file);
+        $data = json_decode(Storage::disk('local')->get($file), true);
+        $this->assertNotEmpty($data['tables']['grades']);
+        $this->assertArrayNotHasKey('password', $data['tables']['users'][0]);
+        $this->assertArrayNotHasKey('remember_token', $data['tables']['users'][0]);
+
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $this->actingAs($admin)->post(route('admin.classrooms.store'), ['name' => '9A', 'grade_level' => 9]);
+        Storage::disk('local')->assertMissing('backups/latest.json');
+    }
+
+    public function test_short_answer_check_rejects_a_long_answer_that_only_contains_the_key(): void
+    {
+        $match = [\App\Http\Controllers\StudentController::class, 'answerMatches'];
+        $this->assertTrue($match('Mitokondria.', 'mitokondria'));
+        $this->assertTrue($match('x = 6', '6'));
+        $this->assertTrue($match('jawabannya mitokondria', 'mitokondria'));
+        $this->assertFalse($match('16', '6'));
+        $this->assertFalse($match(str_repeat('kata acak ', 10).'mitokondria', 'mitokondria'));
+        $this->assertFalse($match('apa saja', ''));
     }
 }
