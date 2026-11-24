@@ -21,9 +21,6 @@ class ModelPredictionService
 {
     public const MIN_SUBJECTS = 7;
 
-    /** Decision threshold of the model (model_metadata.json); the API returns it as `ambang`. */
-    public const THRESHOLD = 0.20;
-
     public function __construct(private readonly HttpFactory $http) {}
 
     public function isConfigured(): bool
@@ -77,8 +74,7 @@ class ModelPredictionService
                 if ($flagged) {
                     $result['flagged']++;
                     if (! ($previous[$studentId] ?? false)) {
-                        $result['notified'] += $this->notify($students->firstWhere('id', $studentId), $detail['mapel_terendah'],
-                            (float) $row['probabilitas_berisiko'] >= (float) ($detail['ambang'] ?? self::THRESHOLD));
+                        $result['notified'] += $this->notify($students->firstWhere('id', $studentId), $detail['mapel_terendah']);
                     }
                 }
             }
@@ -150,32 +146,25 @@ class ModelPredictionService
         return $text;
     }
 
-    /**
-     * Teachers of the class always get the notice. The student gets it only when the probability reaches the model
-     * threshold; below it the student was flagged by the 25% quota alone, so the homeroom teacher reviews first.
-     */
-    private function notify(User $student, array $lowest, bool $aboveThreshold): int
+    private function notify(User $student, array $lowest): int
     {
         $focus = implode(', ', $lowest);
-        if ($aboveThreshold) {
-            $student->notify(new TanyaNotice(
-                'Peringatan dini',
-                "Model memperkirakan kamu perlu pendampingan semester depan. Fokuskan latihan pada {$focus}.",
-                route('student.exercises', absolute: false),
-            ));
-        }
+        $student->notify(new TanyaNotice(
+            'Peringatan dini',
+            "Model memperkirakan kamu perlu pendampingan semester depan. Fokuskan latihan pada {$focus}.",
+            route('student.exercises', absolute: false),
+        ));
         $teachers = User::whereIn('id', DB::table('teaching_assignments')->where('classroom_id', $student->classroom_id)
             ->pluck('teacher_id'))->get();
-        $body = $aboveThreshold
-            ? "Model menandai {$student->name} ({$student->classroom->name}) berisiko. Mata pelajaran terendah: {$focus}."
-            : "{$student->name} ({$student->classroom->name}) masuk kuota 25% tetapi probabilitasnya di bawah ambang; "
-                ."tinjau dulu sebelum siswa diberi tahu. Mata pelajaran terendah: {$focus}.";
         foreach ($teachers as $teacher) {
-            $teacher->notify(new TanyaNotice('Peringatan dini: '.$student->name, $body,
-                route('teacher.students.show', $student, absolute: false)));
+            $teacher->notify(new TanyaNotice(
+                'Peringatan dini: '.$student->name,
+                "Model menandai {$student->name} ({$student->classroom->name}) berisiko. Mata pelajaran terendah: {$focus}.",
+                route('teacher.students.show', $student, absolute: false),
+            ));
         }
 
-        return ($aboveThreshold ? 1 : 0) + $teachers->count();
+        return 1 + $teachers->count();
     }
 
     private function post(string $path, array $body): array

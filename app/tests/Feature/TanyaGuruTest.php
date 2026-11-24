@@ -558,27 +558,6 @@ class TanyaGuruTest extends TestCase
         $this->assertStringNotContainsString('Rizki', $answer);
     }
 
-    public function test_student_below_threshold_is_not_told_before_review(): void
-    {
-        config(['services.ml.url' => 'http://ml.test']);
-        Http::fake([
-            'ml.test/health' => Http::response(['status' => 'ok', 'model' => 'Tuned SVC (RBF)']),
-            'ml.test/predict_batch' => fn (HttpRequest $request) => Http::response(['hasil' => collect($request->data())
-                ->map(fn ($item, $i) => ['urutan' => $i, 'probabilitas_berisiko' => $item['kuartil_bawah_t'] ? 0.12 : 0.05,
-                    'ditandai' => $item['kuartil_bawah_t']])->all()]),
-            'ml.test/predict' => Http::response(['status' => 'Aman', 'perlu_tinjauan_manual' => true, 'ambang' => 0.2,
-                'rekomendasi' => 'Pemantauan rutin.', 'mapel_terendah' => ['Matematika', 'B. Arab', 'B. Jawa']]),
-        ]);
-        $teacher = User::where('username', 'guru.matematika')->firstOrFail();
-        $this->actingAs($teacher)->post(route('teacher.predictions.run'))->assertSessionHas('success');
-
-        $flagged = ModelPrediction::where('flagged', true)->first()->student;
-        $this->assertSame(0, $flagged->unreadNotifications()->count());
-        $this->assertSame(2, $teacher->unreadNotifications()->count());
-        $this->assertStringContainsString('tinjau dulu', $teacher->unreadNotifications()->first()->data['body'] ?? json_encode($teacher->unreadNotifications()->first()->data));
-        $this->actingAs($flagged)->get(route('student.dashboard'))->assertDontSee('Peringatan dini: perlu pendampingan');
-    }
-
     public function test_daily_backup_leaves_out_password_hashes(): void
     {
         Storage::fake('local');

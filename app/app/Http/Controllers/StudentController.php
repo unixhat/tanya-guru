@@ -8,7 +8,6 @@ use App\Models\Grade;
 use App\Models\Material;
 use App\Models\ModelPrediction;
 use App\Models\Subject;
-use App\Services\ModelPredictionService;
 use App\Services\QuestionGenerator;
 use Illuminate\Validation\Rule;
 use App\Models\RiskPrediction;
@@ -27,9 +26,7 @@ class StudentController extends Controller
             'latestGrades' => Grade::with(['subject', 'assessmentType'])->where('student_id', $student->id)->latest('assessed_at')->take(5)->get(),
             'risks' => RiskPrediction::with('subject')->where('student_id', $student->id)->whereIn('status', ['at_risk', 'monitor'])->get(),
             'exerciseCount' => Exercise::where('student_id', $student->id)->whereNull('completed_at')->count(),
-            // A student flagged by the quota below the model threshold is reviewed by the teacher before being told.
-            'prediction' => ModelPrediction::where('student_id', $student->id)->where('flagged', true)
-                ->where('probability', '>=', ModelPredictionService::THRESHOLD)->first(),
+            'prediction' => ModelPrediction::where('student_id', $student->id)->where('flagged', true)->first(),
             'notifications' => $student->unreadNotifications()->take(5)->get(),
         ]);
     }
@@ -117,8 +114,7 @@ class StudentController extends Controller
                 ->orderByRaw('completed_at IS NOT NULL')->latest()->get(),
             'subjects' => Subject::whereIn('id', Material::where('classroom_id', $student->classroom_id)->whereNotNull('published_at')
                 ->select('subject_id'))->orderBy('name')->get(),
-            'prediction' => ModelPrediction::where('student_id', $student->id)
-                ->where('probability', '>=', ModelPredictionService::THRESHOLD)->first(),
+            'prediction' => ModelPrediction::where('student_id', $student->id)->first(),
         ]);
     }
 
