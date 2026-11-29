@@ -1,0 +1,127 @@
+# TanyaGuru on a Docker host. Run from this folder:   docker compose up -d --build
+# Every container is read-only, has no Linux capabilities and a memory cap, and publishes no port: visitors arrive only
+# through the Cloudflare Tunnel container. The `tanya` network is internal (no internet); only the app (for Gemini)
+# and the tunnel also join `tanya-out`. Containers find each other through fixed addresses and extra_hosts.
+# Before the first start: fill secrets/tanya.env, secrets/tanya-db.env and secrets/tanya.token (see the *.example
+# files), create ../../runtime/private, and put ml/model_final.joblib in place (it is not in this repository).
+name: tanya
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 200
+  restart: unless-stopped
+
+x-tunnel: &tunnel
+  <<: *hardening
+  image: cloudflare/cloudflared:2026.10.3
+  command: tunnel --no-autoupdate run --token-file /run/secrets/token
+  mem_limit: 64m
+  volumes:
+    - ./resolv.conf:/etc/resolv.conf:ro
+
+services:
+  tanya:
+    <<: *hardening
+    image: tanya-app:local
+    build:
+      context: ../..
+      dockerfile: infra/web/tanya/Dockerfile
+    mem_limit: 512m
+    env_file: [./secrets/tanya.env]
+    tmpfs: [/tmp, "/app/bootstrap/cache:uid=1000,gid=1000"]
+    volumes:
+      - tanya-storage:/app/storage
+      - ../../runtime/private:/app/storage/app/private
+      - ./resolv.conf:/etc/resolv.conf:ro
+    environment: [ML_API_URL=http://172.30.3.12:8000]
+    networks:
+      tanya: {ipv4_address: 172.30.3.10}
+      tanya-out: {}
+    extra_hosts: ["tanya-db:172.30.3.11"]
+    depends_on:
+      tanya-db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--header", "Host: tanya.guru", "http://127.0.0.1:8080/up"]
+      interval: 60s
+      timeout: 5s
+
+  tanya-db:
+    <<: *hardening
+    image: mysql:8.4.11
+    user: "999:999"
+    mem_limit: 512m
+    env_file: [./secrets/tanya-db.env]
+    tmpfs: [/tmp, "/var/run/mysqld:uid=999,gid=999"]
+    volumes:
+      - ./tanya/mysql.cnf:/etc/mysql/conf.d/zz-tanya.cnf:ro
+      - tanya-mysql:/var/lib/mysql
+    networks:
+      tanya: {ipv4_address: 172.30.3.11}
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  # Prediction API (22 Nov 2026): the Pembelajaran Mesin course's Tuned SVC model behind its own FastAPI code.
+  # Internal network only; TanyaGuru calls /predict_batch and /predict. Source: ml/.
+  tanya-ml:
+    <<: *hardening
+    image: tanya-ml:local
+    build:
+      context: ../..
+      dockerfile: ml/Dockerfile
+    mem_limit: 384m
+    tmpfs: [/tmp]
+    networks:
+      tanya: {ipv4_address: 172.30.3.12}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 60s
+      timeout: 6s
+      start_period: 30s
+
+  # Laravel scheduler (22 Nov 2026): runs `tanya:predict-risk` every night at 01:00 (design: Penjadwal Sistem).
+  # Same image as `tanya`; it only needs the database and the prediction API, so no outbound network.
+  tanya-scheduler:
+    <<: *hardening
+    image: tanya-app:local
+    mem_limit: 192m
+    env_file: [./secrets/tanya.env]
+    environment: [ML_API_URL=http://172.30.3.12:8000]
+    tmpfs: [/tmp, "/app/bootstrap/cache:uid=1000,gid=1000"]
+    volumes:
+      - tanya-storage:/app/storage
+      - ../../runtime/private:/app/storage/app/private
+      - ./resolv.conf:/etc/resolv.conf:ro
+    entrypoint: ["sh", "-c", "php artisan package:discover --quiet && php artisan config:cache --quiet && exec php artisan schedule:work"]
+    healthcheck: {disable: true}
+    networks:
+      tanya: {ipv4_address: 172.30.3.13}
+    extra_hosts: ["tanya-db:172.30.3.11"]
+    depends_on:
+      tanya: {condition: service_healthy}
+      tanya-ml: {condition: service_healthy}
+
+  tanya-tunnel:
+    <<: *tunnel
+    secrets: [{source: tanya_token, target: token}]
+    networks:
+      tanya: {ipv4_address: 172.30.3.20}
+      tanya-out: {}
+    extra_hosts: ["tanya:172.30.3.10"]
+    depends_on: [tanya]
+
+networks:
+  tanya: {internal: true, ipam: {config: [{subnet: 172.30.3.0/24}]}}
+  tanya-out: {ipam: {config: [{subnet: 172.30.13.0/24}]}}
+
+volumes:
+  tanya-storage: {}
+  tanya-mysql: {}
+
+secrets:
+  tanya_token: {file: ./secrets/tanya.token}

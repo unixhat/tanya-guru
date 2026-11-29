@@ -4,9 +4,9 @@
 
 FROM composer:2 AS vendor
 WORKDIR /app
-COPY tanya-guru/app/composer.json tanya-guru/app/composer.lock ./
+COPY app/composer.json app/composer.lock ./
 RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction --no-progress --ignore-platform-req=ext-gd
-COPY tanya-guru/app/ ./
+COPY app/ ./
 RUN composer dump-autoload --no-dev --optimize --no-scripts \
  && rm -rf storage/logs/* storage/framework/cache/data/* storage/framework/sessions/* storage/framework/views/* \
            bootstrap/cache/*.php tests node_modules .env

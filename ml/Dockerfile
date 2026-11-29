@@ -1,8 +1,8 @@
 # TanyaGuru prediction API (22 Nov 2026): FastAPI + the course's Tuned SVC model, internal network only.
 FROM python:3.12.12-slim
-COPY tanya-guru/ml/requirements.txt /tmp/requirements.txt
+COPY ml/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt && useradd -M -u 1000 app
-COPY tanya-guru/ml/api.py tanya-guru/ml/inference.py tanya-guru/ml/model_final.joblib tanya-guru/ml/model_metadata.json /app/
+COPY ml/api.py ml/inference.py ml/model_final.joblib ml/model_metadata.json /app/
 WORKDIR /app
 USER app
 EXPOSE 8000

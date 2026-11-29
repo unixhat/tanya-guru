@@ -21,10 +21,7 @@
 		-X-Powered-By
 	}
 
-	# The site-wide policy skips the P7 demo path, which sends its own (it loads Bootstrap from jsDelivr).
-	# A separate directive because the block above is deferred (it deletes headers) and would overwrite it.
-	@not_demo not path /deteksi-objek /deteksi-objek/*
-	header @not_demo Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
+	header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
 
 	# www answers with a 301 to the same path on tanya.guru.
 	@www host www.tanya.guru
@@ -36,20 +33,6 @@
 
 	@apex host tanya.guru
 	handle @apex {
-		# Web Programming P7 demo (7 Nov 2026): Laravel + YOLO in the `deteksi` containers.
-		redir /deteksi-objek /deteksi-objek/ 301
-		handle_path /deteksi-objek/* {
-			request_body {
-				max_size 6MB
-			}
-			# The demo page loads Bootstrap from jsDelivr, as in the lecturer's video (CSP below).
-			reverse_proxy 172.30.3.30:8000 {
-				header_up X-Forwarded-Proto https
-				header_up X-Forwarded-Prefix /deteksi-objek
-				# Sent as an upstream header so it replaces the site-wide policy set above.
-				header_down Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; script-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
-			}
-		}
 		handle {
 			php_server
 		}

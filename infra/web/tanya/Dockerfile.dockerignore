@@ -1,11 +1,11 @@
 # Context is the whole repository: send only what the image needs.
 **
-!tanya-guru/app/**
+!app/**
 !infra/web/tanya/**
-tanya-guru/app/vendor
-tanya-guru/app/node_modules
-tanya-guru/app/.env*
-tanya-guru/app/storage/logs/*
-tanya-guru/app/storage/framework/**/*
-tanya-guru/app/bootstrap/cache/*.php
-tanya-guru/app/database/*.sqlite
+app/vendor
+app/node_modules
+app/.env*
+app/storage/logs/*
+app/storage/framework/**/*
+app/bootstrap/cache/*.php
+app/database/*.sqlite
