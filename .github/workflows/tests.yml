@@ -1,0 +1,30 @@
+# Runs the PHPUnit suite on every push and pull request (SQLite in memory; Gemini and the prediction API are faked).
+# Actions are pinned to full commit SHAs; the comment names the release.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  phpunit:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.4"
+          extensions: pdo_sqlite, pdo_mysql, mbstring, intl, zip, gd, bcmath, fileinfo
+          coverage: none
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Prepare environment
+        run: cp .env.example .env && php artisan key:generate
+      - name: Run tests
+        run: php artisan test
