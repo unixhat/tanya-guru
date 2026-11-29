@@ -107,8 +107,8 @@ class TanyaGuruTest extends TestCase
     {
         // The CSP has no 'unsafe-inline' for scripts, so an inline handler silently never runs (a delete without its
         // confirmation, a dead print button). Behaviour belongs in public/assets/app.js.
-        foreach (glob(resource_path('views').'/{,*/,*/*/}*.blade.php', GLOB_BRACE) as $file) {
-            $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=\s*"/', file_get_contents($file), $file);
+        foreach (\Illuminate\Support\Facades\File::allFiles(resource_path('views')) as $file) {   // no GLOB_BRACE on Alpine PHP
+            $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=\s*"/', $file->getContents(), $file->getPathname());
         }
         $this->assertStringContainsString('dataset?.confirm', file_get_contents(public_path('assets/app.js')));
 
