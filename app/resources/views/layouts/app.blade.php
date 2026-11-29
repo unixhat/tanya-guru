@@ -54,6 +54,6 @@
         @yield('content')
     </main>
 </div>
-<script src="/assets/app.js" defer></script>
+<script src="/assets/app.js?v=20261129" defer></script>
 </body>
 </html>

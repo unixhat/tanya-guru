@@ -370,7 +370,8 @@ class TeacherController extends Controller
         $classIds = $this->classIds($teacher);
         $students = User::with(['classroom', 'grades.subject'])
             ->whereIn('classroom_id', $classIds)->where('role', 'student')->orderBy('name')->get();
-        $risks = RiskPrediction::with('subject')->whereIn('student_id', $students->pluck('id'))->get()->groupBy('student_id');
+        $risks = RiskPrediction::with('subject')->whereIn('student_id', $students->pluck('id'))->get()->groupBy('student_id')
+            ->map(fn ($rows) => $this->focusRisk($rows, $teacher->subject_id));
         $predictions = ModelPrediction::whereIn('student_id', $students->pluck('id'))->get()->keyBy('student_id');
         return view('teacher.students', compact('students', 'risks', 'predictions'));
     }
@@ -387,8 +388,7 @@ class TeacherController extends Controller
 
         $grades = Grade::with(['subject', 'assessmentType'])
             ->where('student_id', $student->id)->orderBy('assessed_at')->get();
-        $risk = RiskPrediction::with('subject')->where('student_id', $student->id)
-            ->orderByRaw("CASE status WHEN 'at_risk' THEN 1 WHEN 'monitor' THEN 2 ELSE 3 END")->first();
+        $risk = $this->focusRisk(RiskPrediction::with('subject')->where('student_id', $student->id)->get(), $teacher->subject_id);
         $focusSubject = $risk?->subject ?? $teacher->subject ?? $grades->first()?->subject;
         $trend = collect();
         if ($focusSubject) {
@@ -416,6 +416,20 @@ class TeacherController extends Controller
 
         $prediction = ModelPrediction::where('student_id', $student->id)->first();
         return view('teacher.student', compact('student', 'grades', 'risk', 'focusSubject', 'trend', 'subjectAverages', 'prediction'));
+    }
+
+    /**
+     * The one risk row a teacher sees for a student, on the list and on the detail page alike: worst status first, then the
+     * teacher's own subject, then subject name. Without the tie-break the two pages picked different subjects (29 Nov 2026).
+     */
+    private function focusRisk(\Illuminate\Support\Collection $risks, ?int $teacherSubjectId): ?RiskPrediction
+    {
+        $rank = ['at_risk' => 1, 'monitor' => 2, 'good' => 3];
+        return $risks->sortBy([
+            fn ($a, $b) => ($rank[$a->status] ?? 4) <=> ($rank[$b->status] ?? 4),
+            fn ($a, $b) => ($a->subject_id !== $teacherSubjectId) <=> ($b->subject_id !== $teacherSubjectId),
+            fn ($a, $b) => strcmp((string) $a->subject?->name, (string) $b->subject?->name),
+        ])->first();
     }
 
     public function analytics(): View

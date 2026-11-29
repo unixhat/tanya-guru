@@ -10,6 +10,7 @@ use App\Models\Exercise;
 use App\Models\MaterialChunk;
 use App\Models\MlModelSnapshot;
 use App\Models\ModelPrediction;
+use App\Models\RiskPrediction;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -81,6 +82,41 @@ class TanyaGuruTest extends TestCase
             ->assertSee('Nilai semua mata pelajaran');
 
         $this->actingAs($student)->get(route('teacher.students.show', $student))->assertForbidden();
+    }
+
+    public function test_focus_subject_is_the_same_on_list_and_detail_and_prefers_the_teachers_subject(): void
+    {
+        $teacher = User::where('username', 'guru.matematika')->firstOrFail();
+        $student = User::where('username', 'siswa4')->firstOrFail();
+        $inf = Subject::where('code', 'INF')->firstOrFail();
+        $mtk = Subject::where('code', 'MTK')->firstOrFail();
+        RiskPrediction::where('student_id', $student->id)->delete();
+        foreach ([$inf, $mtk] as $subject) {           // Informatika first: the old list code took the lowest id
+            RiskPrediction::create(['school_id' => $student->school_id, 'student_id' => $student->id, 'subject_id' => $subject->id,
+                'status' => 'at_risk', 'percentile' => 10, 'factors' => 'x', 'recommendation' => 'y', 'calculated_at' => now()]);
+        }
+
+        $this->actingAs($teacher)->get(route('teacher.students'))->assertOk()
+            ->assertViewHas('risks', fn ($risks) => $risks->get($student->id)->subject_id === $mtk->id);
+        $this->actingAs($teacher)->get(route('teacher.students.show', $student))->assertOk()
+            ->assertSee('Perkembangan nilai Matematika')
+            ->assertDontSee('Perkembangan nilai Informatika');
+    }
+
+    public function test_views_have_no_inline_event_handlers(): void
+    {
+        // The CSP has no 'unsafe-inline' for scripts, so an inline handler silently never runs (a delete without its
+        // confirmation, a dead print button). Behaviour belongs in public/assets/app.js.
+        foreach (glob(resource_path('views').'/{,*/,*/*/}*.blade.php', GLOB_BRACE) as $file) {
+            $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=\s*"/', file_get_contents($file), $file);
+        }
+        $this->assertStringContainsString('dataset?.confirm', file_get_contents(public_path('assets/app.js')));
+
+        $teacher = User::where('username', 'guru.matematika')->firstOrFail();
+        $this->actingAs($teacher)->get(route('teacher.grades.print'))->assertOk()
+            ->assertSee('data-print', false)->assertSee('/assets/app.js', false)->assertSee('rel="icon"', false);
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $this->actingAs($admin)->get(route('admin.users'))->assertOk()->assertSee('data-confirm="Hapus akun ini?"', false);
     }
 
     public function test_student_grades_page_contains_live_analysis(): void

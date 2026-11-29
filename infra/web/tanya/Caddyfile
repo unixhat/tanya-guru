@@ -24,7 +24,7 @@
 	# The site-wide policy skips the P7 demo path, which sends its own (it loads Bootstrap from jsDelivr).
 	# A separate directive because the block above is deferred (it deletes headers) and would overwrite it.
 	@not_demo not path /deteksi-objek /deteksi-objek/*
-	header @not_demo Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
+	header @not_demo Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
 
 	# www answers with a 301 to the same path on tanya.guru.
 	@www host www.tanya.guru
