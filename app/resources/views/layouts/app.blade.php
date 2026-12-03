@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex,nofollow">
     <title>@yield('title', 'TanyaGuru')</title>
     <link rel="icon" type="image/svg+xml" href="/icon-tg.svg">
-    <link rel="stylesheet" href="/assets/app.css">
+    <link rel="stylesheet" href="/assets/app.css?v=20261203">
 </head>
 <body>
 <div class="app-shell">

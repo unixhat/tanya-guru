@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="id">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Masuk · TanyaGuru</title><link rel="icon" href="/icon-tg.svg"><link rel="stylesheet" href="/assets/app.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Masuk · TanyaGuru</title><link rel="icon" href="/icon-tg.svg"><link rel="stylesheet" href="/assets/app.css?v=20261203"></head>
 <body>
 <div class="login-page">
     <section class="login-hero"><div class="login-copy">
