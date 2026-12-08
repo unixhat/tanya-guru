@@ -620,4 +620,66 @@ class TanyaGuruTest extends TestCase
         $this->assertFalse($match(str_repeat('kata acak ', 10).'mitokondria', 'mitokondria'));
         $this->assertFalse($match('apa saja', ''));
     }
+
+    public function test_gemini_answer_split_over_several_parts_is_joined(): void
+    {
+        config(['services.gemini.key' => 'k', 'services.gemini.relay_url' => null, 'services.gemini.relay_token' => null]);
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response(['candidates' => [['content' => ['parts' => [
+            ['text' => 'Membandingkan data dulu.', 'thought' => true],
+            ['text' => 'Siswa yang nilainya paling rendah adalah'],
+            ['text' => ' S03 dengan rata-rata 72.0.'],
+        ]]]]])]);
+        $teacher = User::where('username', 'guru.matematika')->firstOrFail();
+        $subject = Subject::where('code', 'MTK')->firstOrFail();
+        $this->actingAs($teacher)->post(route('ai.ask'), ['subject_id' => $subject->id, 'mode' => 'nilai',
+            'question' => 'Siapa siswa yang nilainya paling rendah?'])->assertSessionHas('success');
+        $answer = \App\Models\AiMessage::latest('id')->firstOrFail()->answer;
+        $this->assertStringStartsWith('Siswa yang nilainya paling rendah adalah ', $answer);
+        $this->assertStringContainsString('dengan rata-rata 72.0.', $answer);
+        $this->assertStringNotContainsString('Membandingkan', $answer);
+    }
+
+    public function test_uploaded_material_with_malformed_utf8_is_cleaned_and_indexed(): void
+    {
+        Storage::fake('local');
+        $teacher = User::where('username', 'guru.matematika')->firstOrFail();
+        $subject = Subject::where('code', 'IPA')->firstOrFail();
+        $text = "Alveolus adalah tempat pertukaran gas oksigen dan karbon dioksida.\x81\xC3 Paru-paru\x00 dilapisi selaput pleura.";
+        $file = UploadedFile::fake()->createWithContent('bab8.txt', $text);
+        $this->actingAs($teacher)->post(route('teacher.materials.store'), ['classroom_id' => Classroom::firstOrFail()->id,
+            'subject_id' => $subject->id, 'title' => 'Sistem Pernapasan Manusia', 'chapter' => 'Bab 8', 'file' => $file])
+            ->assertSessionHas('success');
+        $material = Material::where('title', 'Sistem Pernapasan Manusia')->firstOrFail();
+        $this->assertTrue(mb_check_encoding($material->content, 'UTF-8'));
+        $this->assertStringContainsString('pertukaran gas oksigen', $material->content);
+        $this->assertStringNotContainsString('?', $material->content);
+        $this->assertGreaterThan(0, $material->chunks()->count());
+    }
+
+    public function test_word_tables_are_read_from_docx_material(): void
+    {
+        $word = new \PhpOffice\PhpWord\PhpWord;
+        $section = $word->addSection();
+        $section->addText('Modul Ajar Tembang Gambuh');
+        $table = $section->addTable();
+        $table->addRow();
+        $table->addCell()->addText('Watak tembang');
+        $table->addCell()->addText('Kekeluargaan lan pitutur');
+        $path = tempnam(sys_get_temp_dir(), 'tg').'.docx';
+        \PhpOffice\PhpWord\IOFactory::createWriter($word, 'Word2007')->save($path);
+
+        $text = app(\App\Services\MaterialTextExtractor::class)->extract($path, 'docx');
+        @unlink($path);
+        $this->assertStringContainsString('Modul Ajar Tembang Gambuh', $text);
+        $this->assertStringContainsString('Watak tembang | Kekeluargaan lan pitutur', $text);
+    }
+
+    public function test_long_text_without_punctuation_is_cut_into_bounded_chunks(): void
+    {
+        $chunks = app(\App\Services\MaterialIndexer::class)->split(trim(str_repeat('relasi fungsi himpunan domain kodomain ', 150)));
+        $this->assertGreaterThanOrEqual(8, count($chunks));
+        foreach ($chunks as $chunk) {
+            $this->assertLessThanOrEqual(\App\Services\MaterialIndexer::CHUNK_CHARS, mb_strlen($chunk));
+        }
+    }
 }

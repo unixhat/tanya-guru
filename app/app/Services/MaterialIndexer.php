@@ -43,11 +43,22 @@ class MaterialIndexer
     /** @return array<int, string> */
     public function split(string $text): array
     {
-        $sentences = preg_split('/(?<=[.!?])\s+|\R{2,}/u', trim($text)) ?: [];
-        $chunks = [];
-        $current = '';
+        $sentences = preg_split('/(?<=[.!?])\s+|\R{2,}/u', trim(MaterialTextExtractor::clean($text))) ?: [];
+        $pieces = [];
         foreach ($sentences as $sentence) {
             $sentence = trim(preg_replace('/\s+/u', ' ', $sentence));
+            // Text from a PDF often has no sentence punctuation for pages at a time; cut such a run at word boundaries
+            // so no chunk grows far past CHUNK_CHARS (one 5,000-character chunk drowns BM25 and the prompt).
+            while (mb_strlen($sentence) > self::CHUNK_CHARS) {
+                $cut = mb_strrpos(mb_substr($sentence, 0, self::CHUNK_CHARS), ' ') ?: self::CHUNK_CHARS;
+                $pieces[] = trim(mb_substr($sentence, 0, $cut));
+                $sentence = trim(mb_substr($sentence, $cut));
+            }
+            $pieces[] = $sentence;
+        }
+        $chunks = [];
+        $current = '';
+        foreach ($pieces as $sentence) {
             if ($sentence === '') {
                 continue;
             }

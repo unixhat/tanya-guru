@@ -59,7 +59,14 @@ class GeminiClient
         $response = $request->post($url, $payload);
 
         $response->throw();
-        $answer = trim((string) data_get($response->json(), 'candidates.0.content.parts.0.text'));
+        // Gemini may split one answer over several parts ("... paling rendah adalah" + " S03 ..."); join every text part
+        // and leave out thought parts, or the answer stops mid-sentence.
+        $parts = data_get($response->json(), 'candidates.0.content.parts', []);
+        $answer = trim(collect(is_array($parts) ? $parts : [])
+            ->reject(fn ($part) => (bool) data_get($part, 'thought', false))
+            ->map(fn ($part) => data_get($part, 'text'))
+            ->filter(fn ($text) => is_string($text))
+            ->implode(''));
         if ($answer === '') {
             throw new RuntimeException('Gemini returned an empty answer.');
         }
