@@ -17,7 +17,7 @@ class MaterialIndexer
 
     public function index(Material $material): int
     {
-        $chunks = $this->split(strip_tags($material->content));
+        $chunks = $this->split(self::plainText($material->content));
         $titleTerms = Terms::counts($material->title.' '.$material->chapter);
 
         DB::transaction(function () use ($material, $chunks, $titleTerms) {
@@ -38,6 +38,15 @@ class MaterialIndexer
         });
 
         return count($chunks);
+    }
+
+    /**
+     * Text without HTML tags. strip_tags() also drops everything after a bare "<", so one "x < 5" in a maths chapter
+     * removed most of the chapter from the index; only real tags are taken out here.
+     */
+    public static function plainText(string $text): string
+    {
+        return preg_replace('/<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>]*)?\/?>/', ' ', $text) ?? $text;
     }
 
     /** @return array<int, string> */

@@ -674,6 +674,42 @@ class TanyaGuruTest extends TestCase
         $this->assertStringContainsString('Watak tembang | Kekeluargaan lan pitutur', $text);
     }
 
+    public function test_text_after_a_less_than_sign_stays_in_the_index(): void
+    {
+        $teacher = User::where('username', 'guru.matematika')->firstOrFail();
+        $material = Material::create(['school_id' => $teacher->school_id, 'teacher_id' => $teacher->id,
+            'classroom_id' => Classroom::firstOrFail()->id, 'subject_id' => Subject::where('code', 'MTK')->firstOrFail()->id,
+            // "<#-" is how the textbook PDF's maths symbols come out of the parser; strip_tags() took it for a tag.
+            'title' => 'Relasi dan Fungsi', 'content' => "Daerah hasilnya adalah {f(x) | x <#-- 5} untuk bilangan asli.\n\n"
+                .'<b>Fungsi</b> memasangkan setiap anggota domain tepat satu anggota kodomain.', 'published_at' => now()]);
+        app(\App\Services\MaterialIndexer::class)->index($material);
+        $indexed = $material->chunks()->pluck('content')->implode(' ');
+        $this->assertStringContainsString('untuk bilangan asli', $indexed);
+        $this->assertStringContainsString('tepat satu anggota kodomain', $indexed);
+        $this->assertStringNotContainsString('<b>', $indexed);
+    }
+
+    public function test_ai_question_draft_reads_the_whole_chapter_not_only_its_opening(): void
+    {
+        config(['services.gemini.key' => 'k', 'services.gemini.relay_url' => null, 'services.gemini.relay_token' => null]);
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response(['candidates' => [['content' => ['parts' => [[
+            'text' => '[{"soal": "Apa nama sisi terpanjang segitiga siku-siku?", "kunci": "hipotenusa"}]',
+        ]]]]]])]);
+        $teacher = User::where('username', 'guru.matematika')->firstOrFail();
+        $parts = [];
+        for ($i = 1; $i <= 40; $i++) {
+            $parts[] = "Bagian {$i}: ".str_repeat('uraian materi teorema pythagoras ', 18).'selesai.';
+        }
+        $material = Material::create(['school_id' => $teacher->school_id, 'teacher_id' => $teacher->id,
+            'classroom_id' => Classroom::firstOrFail()->id, 'subject_id' => Subject::where('code', 'MTK')->firstOrFail()->id,
+            'title' => 'Teorema Pythagoras', 'content' => implode("\n\n", $parts), 'published_at' => now()]);
+        app(\App\Services\MaterialIndexer::class)->index($material);
+
+        app(\App\Services\QuestionGenerator::class)->draft($material, 1);
+        Http::assertSent(fn (HttpRequest $request) => str_contains(json_encode($request->data()), 'Bagian 1:')
+            && preg_match('/Bagian 3\d:/', json_encode($request->data())) === 1);
+    }
+
     public function test_long_text_without_punctuation_is_cut_into_bounded_chunks(): void
     {
         $chunks = app(\App\Services\MaterialIndexer::class)->split(trim(str_repeat('relasi fungsi himpunan domain kodomain ', 150)));

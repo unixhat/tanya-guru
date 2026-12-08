@@ -22,7 +22,7 @@ class QuestionGenerator
     public function draft(Material $material, int $count): array
     {
         $count = max(1, min(5, $count));
-        $context = Str::limit(trim(strip_tags($material->content)), 8000, '');
+        $context = $this->context($material);
 
         if ($this->gemini->isConfigured()) {
             try {
@@ -85,5 +85,26 @@ class QuestionGenerator
 
             return ['question' => 'Lengkapi kalimat berikut sesuai materi: '.$blank, 'answer' => $keyword];
         })->filter()->take($count)->values()->all();
+    }
+
+    /**
+     * At most 8,000 characters of the material, taken from chunks spread over the whole chapter. The first 8,000
+     * characters of a textbook chapter are only its opening, so every draft asked about the first subsection.
+     */
+    private function context(Material $material): string
+    {
+        $chunks = $material->chunks()->pluck('content')->all();
+        $total = array_sum(array_map('mb_strlen', $chunks));
+        if ($chunks === [] || $total <= 8000) {
+            return Str::limit(trim(MaterialIndexer::plainText($material->content)), 8000, '');
+        }
+        $take = max(1, intdiv(8000, MaterialIndexer::CHUNK_CHARS + 1));
+        $step = count($chunks) / $take;
+        $picked = [];
+        for ($i = 0; $i < $take; $i++) {
+            $picked[] = $chunks[(int) floor($i * $step)];
+        }
+
+        return Str::limit(implode("\n", $picked), 8000, '');
     }
 }
