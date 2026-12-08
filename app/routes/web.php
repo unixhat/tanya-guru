@@ -61,9 +61,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/assignments/{assignment}/edit', [TeacherController::class, 'editAssignment'])->name('assignments.edit');
         Route::put('/assignments/{assignment}', [TeacherController::class, 'updateAssignment'])->name('assignments.update');
         Route::get('/questions', [TeacherController::class, 'questions'])->name('questions');
-        Route::post('/questions/generate', [TeacherController::class, 'generateQuestions'])->middleware('throttle:10,1')->name('questions.generate');
+        // Each AI route counts on its own (third throttle argument): with one shared per-user counter, six questions to
+        // Tanya AI used up the five-per-minute limit of the exercise generator (HTTP 429).
+        Route::post('/questions/generate', [TeacherController::class, 'generateQuestions'])->middleware('throttle:10,1,questions')->name('questions.generate');
         Route::post('/questions/send', [TeacherController::class, 'sendQuestions'])->name('questions.send');
-        Route::post('/predictions/run', [TeacherController::class, 'runPredictions'])->middleware('throttle:4,1')->name('predictions.run');
+        Route::post('/predictions/run', [TeacherController::class, 'runPredictions'])->middleware('throttle:4,1,predictions')->name('predictions.run');
         Route::post('/submissions/{submission}/grade', [TeacherController::class, 'gradeSubmission'])->name('submissions.grade');
         Route::get('/students', [TeacherController::class, 'students'])->name('students');
         Route::get('/students/{student}', [TeacherController::class, 'student'])->name('students.show');
@@ -78,12 +80,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/grades', [StudentController::class, 'grades'])->name('grades');
         Route::get('/exercises', [StudentController::class, 'exercises'])->name('exercises');
         Route::post('/exercises/{exercise}', [StudentController::class, 'submitExercise'])->name('exercises.submit');
-        Route::post('/exercises-generate', [StudentController::class, 'generateExercises'])->middleware('throttle:5,1')->name('exercises.generate');
+        Route::post('/exercises-generate', [StudentController::class, 'generateExercises'])->middleware('throttle:5,1,exercises')->name('exercises.generate');
     });
 
     Route::middleware('role:teacher,student')->group(function () {
         Route::get('/ai', [AiController::class, 'index'])->name('ai.index');
-        Route::post('/ai', [AiController::class, 'ask'])->middleware('throttle:20,1')->name('ai.ask');
+        Route::post('/ai', [AiController::class, 'ask'])->middleware('throttle:20,1,ai')->name('ai.ask');
         Route::get('/files/materials/{material}', [FileController::class, 'material'])->name('files.material');
         Route::get('/files/assignments/{assignment}', [FileController::class, 'attachment'])->name('files.attachment');
     });

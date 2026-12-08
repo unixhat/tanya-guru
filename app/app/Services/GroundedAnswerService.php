@@ -19,7 +19,9 @@ class GroundedAnswerService
 {
     private const K1 = 1.2;
     private const B = 0.75;
-    private const TOP_CHUNKS = 3;
+    // Six chunks (about 4,000 characters): a textbook chapter has 50-130 chunks and the passage that answers a question
+    // often ranks fourth or fifth behind chunks that only repeat the chapter's words; three missed it.
+    private const TOP_CHUNKS = 6;
 
     public function __construct(private readonly GeminiClient $gemini, private readonly MaterialIndexer $indexer) {}
 

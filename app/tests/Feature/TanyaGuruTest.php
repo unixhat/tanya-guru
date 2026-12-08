@@ -710,6 +710,38 @@ class TanyaGuruTest extends TestCase
             && preg_match('/Bagian 3\d:/', json_encode($request->data())) === 1);
     }
 
+    public function test_asking_ai_does_not_use_up_the_exercise_limit(): void
+    {
+        $this->noGemini();
+        $student = User::where('username', 'rizki')->firstOrFail();
+        $subject = Subject::where('code', 'MTK')->firstOrFail();
+        for ($i = 0; $i < 6; $i++) {
+            $this->actingAs($student)->post(route('ai.ask'), ['subject_id' => $subject->id,
+                'question' => 'Bagaimana menyelesaikan persamaan linear?'])->assertRedirect();
+        }
+        $this->actingAs($student)->post(route('student.exercises.generate'), ['subject_id' => $subject->id])->assertRedirect();
+    }
+
+    public function test_answer_context_carries_six_chunks_of_the_best_material(): void
+    {
+        config(['services.gemini.key' => 'k', 'services.gemini.relay_url' => null, 'services.gemini.relay_token' => null]);
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response(['candidates' => [['content' => ['parts' => [[
+            'text' => 'Bunga zigomorf hanya punya satu bidang simetri.',
+        ]]]]]])]);
+        $teacher = User::where('username', 'guru.matematika')->firstOrFail();
+        $parts = [];
+        for ($i = 1; $i <= 8; $i++) {
+            $parts[] = "Bagian {$i}: bunga zigomorf ".str_repeat('uraian struktur bunga dan bagiannya ', 15).'selesai.';
+        }
+        $material = Material::create(['school_id' => $teacher->school_id, 'teacher_id' => $teacher->id,
+            'classroom_id' => Classroom::firstOrFail()->id, 'subject_id' => Subject::where('code', 'IPA')->firstOrFail()->id,
+            'title' => 'Struktur Bunga', 'content' => implode("\n\n", $parts), 'published_at' => now()]);
+        app(\App\Services\MaterialIndexer::class)->index($material);
+        $student = User::where('username', 'rizki')->firstOrFail();
+        $this->actingAs($student)->post(route('ai.ask'), ['subject_id' => $material->subject_id, 'question' => 'Apa itu bunga zigomorf?']);
+        Http::assertSent(fn (HttpRequest $request) => preg_match_all('/Bagian \d+:/', json_encode($request->data())) === 6);
+    }
+
     public function test_long_text_without_punctuation_is_cut_into_bounded_chunks(): void
     {
         $chunks = app(\App\Services\MaterialIndexer::class)->split(trim(str_repeat('relasi fungsi himpunan domain kodomain ', 150)));
